@@ -183,3 +183,19 @@ test('recettes qui se cuisinent en entier', async () => {
   assert.equal(articles.find((a) => a.libelle === 'œuf').quantite_texte, '3');
   assert.equal(articles.find((a) => a.libelle === 'pâte brisée').quantite_texte, '1 rouleau');
 });
+
+test('quantités modifiables', async () => {
+  const { achat, pasAchat, texteAchat } = await import('../src/lib/quantites.js');
+  const farine = { unite_base: 'g', format_qte: 1000, format_libelle: 'paquet de 1 kg' };
+  const tomate = { unite_base: 'g', poids_piece: 120 };
+  const a = achat(1200, farine);
+  assert.deepEqual(a, { nb: 2, unite: 'paquet de 1 kg', mode: 'format' });
+  assert.equal(texteAchat({ ...a, nb: 3 }), '3 × paquet de 1 kg');
+  assert.equal(pasAchat(a), 1);
+  const t = achat(443, tomate);
+  assert.equal(t.nb, 450);
+  assert.equal(pasAchat(t), 50);
+  assert.equal(texteAchat({ ...t, nb: 500 }, tomate), '500 g (≈ 5 pièces)');
+  assert.equal(pasAchat({ nb: 1200, mode: 'vrac', unite: 'g' }), 100);
+  assert.equal(texteAchat({ nb: 2, unite: '', mode: 'piece', complement: '1 pincée' }), '2 + 1 pincée');
+});

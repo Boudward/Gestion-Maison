@@ -18,6 +18,7 @@ export default function Recettes() {
   const { foyer, ingredients } = useFoyer();
   const [recettes, setRecettes] = useState([]);
   const [compositions, setCompositions] = useState(new Map());
+  const [aRelier, setARelier] = useState(0);
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState('toutes');
   const [url, setUrl] = useState('');
@@ -28,6 +29,8 @@ export default function Recettes() {
       .then((r) => setRecettes(verifier(r)));
     supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null)
       .then((r) => {
+        supabase.from('recette_ingredients').select('id').eq('foyer_id', foyer.id).is('ingredient_id', null).eq('hors_courses', false)
+          .then((x) => setARelier(verifier(x).length));
         const m = new Map();
         for (const l of verifier(r)) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), ...produitsSaisonniersDe([l])]);
         setCompositions(m);
@@ -54,6 +57,7 @@ export default function Recettes() {
     aller(`recette/${cree.id}`);
   }
 
+  const nbARelier = aRelier;
   const moisCourant = new Date().getMonth() + 1;
   const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
   const saison = (r) => {
@@ -87,6 +91,13 @@ export default function Recettes() {
           </div>
         )}
       </form>
+
+      {nbARelier > 0 && (
+        <a href="#/a-relier" className="info lien-carte">
+          <span className="grandit">{nbARelier} ingrédient{nbARelier > 1 ? 's' : ''} de recettes à relier à un produit</span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
 
       <input type="search" placeholder="Chercher…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
       <div className="ligne filtres">

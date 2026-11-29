@@ -51,24 +51,45 @@ export function afficherBase(q, base) {
   return nombre(q, 1);
 }
 
-// Ce qu'on achète : "2 × paquet de 1 kg", "450 g", "3"
-export function quantiteAchat(qBase, ing) {
+// Ce qu'on achète, sous forme modifiable : { nb, unite, mode }
+//   format : nb conditionnements (unite = libellé « paquet de 1 kg ») ; piece : nb pièces ;
+//   vrac : nb g ou ml (unite = 'g' | 'ml'), arrondi au-dessus
+export function achat(qBase, ing) {
   const format = Number(ing?.format_qte) || null;
   const libelle = ing?.format_libelle;
-  if (!qBase || qBase <= 0) return format && libelle ? `1 ${libelle}` : '';
-
   if (format && libelle) {
-    const n = Math.max(1, Math.ceil(qBase / format - 1e-9));
-    return n === 1 ? `1 ${libelle}` : `${n} × ${libelle}`;
+    return { nb: qBase > 0 ? Math.max(1, Math.ceil(qBase / format - 1e-9)) : 1, unite: libelle, mode: 'format' };
   }
-  if (ing.unite_base === 'piece') return String(Math.ceil(qBase - 1e-9));
-  // Vendu au poids ou au volume : arrondi au-dessus (10 g / 10 ml près, 50 g au-delà du kilo)
+  if (!qBase || qBase <= 0) return { nb: null, unite: null, mode: null };
+  if (ing.unite_base === 'piece') return { nb: Math.ceil(qBase - 1e-9), unite: '', mode: 'piece' };
   const pas = qBase >= 1000 ? 50 : 10;
-  const arrondi = Math.ceil(qBase / pas - 1e-9) * pas;
-  let texte = afficherBase(arrondi, ing.unite_base);
-  if (ing.unite_base === 'g' && ing.poids_piece) {
-    const pieces = Math.ceil(qBase / Number(ing.poids_piece) - 1e-9);
-    texte += ` (≈ ${pieces} pièce${pieces > 1 ? 's' : ''})`;
+  return { nb: Math.ceil(qBase / pas - 1e-9) * pas, unite: ing.unite_base, mode: 'vrac' };
+}
+
+// Pas des boutons + / - : 1 conditionnement ou 1 pièce ; en vrac 50 g (100 g au-delà du kilo)
+export function pasAchat({ nb, mode, unite }) {
+  if (mode === 'vrac' || (mode === 'libre' && ['g', 'ml'].includes(unite))) return nb >= 1000 ? 100 : 50;
+  return 1;
+}
+
+// Texte affiché : "2 × paquet de 1 kg", "450 g (≈ 4 pièces)", "3"
+export function texteAchat({ nb, unite, mode, complement }, ing = null) {
+  let t = '';
+  if (nb != null) {
+    if (mode === 'format') t = nb === 1 ? `1 ${unite}` : `${nb} × ${unite}`;
+    else if (mode === 'vrac') {
+      t = afficherBase(nb, unite);
+      if (unite === 'g' && ing?.poids_piece) {
+        const pieces = Math.ceil(nb / Number(ing.poids_piece) - 1e-9);
+        t += ` (≈ ${pieces} pièce${pieces > 1 ? 's' : ''})`;
+      }
+    } else t = `${nombre(nb, 2)}${unite ? ` ${unite}` : ''}`;
   }
-  return texte;
+  return [t, complement].filter(Boolean).join(' + ');
+}
+
+// Ce qu'on achète, en texte (conservé pour l'impression et la copie)
+export function quantiteAchat(qBase, ing) {
+  const a = achat(qBase, ing);
+  return a.nb == null ? '' : texteAchat(a, ing);
 }

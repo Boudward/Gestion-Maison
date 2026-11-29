@@ -7,8 +7,19 @@ import { aUneSaison, estDeSaison, libelleSaison } from '../lib/saisons.js';
 
 /* global __APP_VERSION__ */
 
+// Nombre d'ingrédients de recettes non reliés à un produit
+function useNbARelier(foyerId) {
+  const [nb, setNb] = useState(null);
+  useEffect(() => {
+    supabase.from('recette_ingredients').select('id').eq('foyer_id', foyerId).is('ingredient_id', null).eq('hors_courses', false)
+      .then((r) => setNb(verifier(r).length));
+  }, [foyerId]);
+  return nb;
+}
+
 export default function Reglages() {
   const { foyer, membres, recharger } = useFoyer();
+  const nbARelier = useNbARelier(foyer.id);
   const [v, setV] = useState({ nom: foyer.nom, nb: foyer.nb_personnes_defaut, midis: foyer.midis_semaine_absents });
   const [ok, setOk] = useState(null);
 
@@ -26,6 +37,15 @@ export default function Reglages() {
   return (
     <>
       <header className="entete"><h1>Réglages</h1></header>
+
+      <a href="#/a-relier" className="carte lien-carte">
+        <span className="grandit">
+          <strong>🔗 Produits à relier</strong>
+          <span className="discret" style={{ display: 'block' }}>Ingrédients de recettes qui ne sont reliés à aucun produit du catalogue</span>
+        </span>
+        {nbARelier > 0 && <span className="pastille hors">{nbARelier}</span>}
+        <span aria-hidden="true">›</span>
+      </a>
 
       <form onSubmit={enregistrer} className="carte pile">
         <h2>Foyer</h2>

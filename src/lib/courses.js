@@ -1,5 +1,5 @@
 // Calcul de la liste de courses à partir du menu de la semaine.
-import { versBase, quantiteAchat } from './quantites.js';
+import { achat, texteAchat, versBase } from './quantites.js';
 import { LIBELLES_UNITES, analyserLigne } from './analyse.js';
 
 // Recettes qui se cuisinent en entier : on ne fait pas une demi-quiche ni un demi-gâteau
@@ -38,6 +38,7 @@ export function calculerArticles({ repas, recettes, ingredients, essentiels = []
     const facteur = facteurRecette(r.nb_personnes, recette);
 
     for (const ri of recette.ingredients ?? []) {
+      if (ri.hors_courses) continue; // sel, eau… jamais dans les courses
       const ing = ri.ingredient_id ? ingredients.get(ri.ingredient_id) : null;
       if (!ing) {
         const libelle = (ri.quantite != null && analyserLigne(ri.texte_original).nom) || ri.texte_original;
@@ -61,13 +62,16 @@ export function calculerArticles({ repas, recettes, ingredients, essentiels = []
 
   const articles = [];
   for (const { ing, base, autres, recettes: titres } of parIngredient.values()) {
-    let quantite = quantiteAchat(base, ing);
-    if (autres.length) quantite = [quantite, ...autres].filter(Boolean).join(' + ');
+    const a = { ...achat(base, ing), complement: autres.join(' + ') || null };
     articles.push({
       ingredient_id: ing.id,
       categorie_id: ing.categorie_id ?? idAutres,
       libelle: ing.nom,
-      quantite_texte: quantite,
+      quantite_nb: a.nb,
+      unite_achat: a.unite,
+      mode_achat: a.mode,
+      complement: a.complement,
+      quantite_texte: texteAchat(a, ing),
       detail: [...titres].join(', '),
       source: 'menu',
     });
@@ -75,22 +79,32 @@ export function calculerArticles({ repas, recettes, ingredients, essentiels = []
 
   for (const ing of essentiels) {
     if (parIngredient.has(ing.id)) continue;
+    const a = achat(0, ing);
     articles.push({
       ingredient_id: ing.id,
       categorie_id: ing.categorie_id ?? idAutres,
       libelle: ing.nom,
-      quantite_texte: quantiteAchat(0, ing),
+      quantite_nb: a.nb ?? 1,
+      unite_achat: a.unite ?? '',
+      mode_achat: a.mode ?? 'libre',
+      complement: null,
+      quantite_texte: a.nb == null ? '' : texteAchat(a, ing),
       detail: 'Essentiel',
       source: 'essentiel',
     });
   }
 
   for (const l of libres.values()) {
+    const unite = l.unite ? LIBELLES_UNITES[l.unite] ?? l.unite : '';
     articles.push({
       ingredient_id: null,
       categorie_id: idAutres,
       libelle: l.libelle,
-      quantite_texte: l.quantite != null ? `${arrondir(l.quantite)} ${l.unite ? LIBELLES_UNITES[l.unite] ?? l.unite : ''}`.trim() : '',
+      quantite_nb: l.quantite != null ? Number(l.quantite.toFixed(2)) : null,
+      unite_achat: unite,
+      mode_achat: 'libre',
+      complement: null,
+      quantite_texte: l.quantite != null ? `${arrondir(l.quantite)} ${unite}`.trim() : '',
       detail: [...l.recettes].join(', '),
       source: 'menu',
     });

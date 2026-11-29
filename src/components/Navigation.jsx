@@ -6,7 +6,7 @@ const LIENS = [
 ];
 
 export default function Navigation({ page }) {
-  const actif = page === 'recette' ? 'recettes' : page;
+  const actif = page === 'recette' ? 'recettes' : page === 'a-relier' ? 'reglages' : page;
   return (
     <nav className="navigation">
       <span className="marque">Maison</span>

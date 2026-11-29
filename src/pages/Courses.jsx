@@ -2,14 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { ajouterJours, depuisIso, iso, lundi, semaineParDefaut } from '../lib/dates.js';
+import { ajouterJours, depuisIso, iso, libelleCourt, lundi, semaineParDefaut } from '../lib/dates.js';
 import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import { calculerArticles, grouperParRayon } from '../lib/courses.js';
 import { rapprocher } from '../lib/analyse.js';
+import { pasAchat, texteAchat } from '../lib/quantites.js';
 
-// Calcule et enregistre la liste d'une semaine (garde les ajouts manuels et ce qui est déjà coché)
-export async function genererListe({ foyer, ingredients, idAutres, semaine, magasinId, essentielsRetenus }) {
-  const fin = iso(ajouterJours(depuisIso(semaine), 6));
+// Période couverte par une liste : « du 30 nov. au 13 déc. »
+export function periodeListe(semaine, nbSemaines = 1) {
+  return `du ${libelleCourt(depuisIso(semaine))} au ${libelleCourt(ajouterJours(depuisIso(semaine), 7 * nbSemaines - 1))}`;
+}
+
+// Calcule et enregistre la liste d'une ou plusieurs semaines
+// (garde les ajouts manuels, ce qui est déjà coché et les quantités modifiées à la main)
+export async function genererListe({ foyer, ingredients, idAutres, semaine, nbSemaines = 1, magasinId, essentielsRetenus }) {
+  const fin = iso(ajouterJours(depuisIso(semaine), 7 * nbSemaines - 1));
   const repasSemaine = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id).gte('date', semaine).lte('date', fin));
   const avecRecettes = repasSemaine.filter((r) => r.etat === 'recette');
   const plats = avecRecettes.length
@@ -36,19 +43,25 @@ export async function genererListe({ foyer, ingredients, idAutres, semaine, maga
   });
 
   const liste = verifier(await supabase.from('listes')
-    .upsert({ foyer_id: foyer.id, semaine, magasin_id: magasinId, generee_le: new Date().toISOString() }, { onConflict: 'foyer_id,semaine' })
+    .upsert({ foyer_id: foyer.id, semaine, nb_semaines: nbSemaines, magasin_id: magasinId, generee_le: new Date().toISOString() }, { onConflict: 'foyer_id,semaine' })
     .select().single());
 
   const anciens = verifier(await supabase.from('liste_articles').select('*').eq('liste_id', liste.id).in('source', ['menu', 'essentiel']));
-  const dejaCoche = new Set(anciens.filter((a) => a.coche).map((a) => a.ingredient_id ?? a.libelle));
+  const cle = (a) => a.ingredient_id ?? a.libelle;
+  const dejaCoche = new Set(anciens.filter((a) => a.coche).map(cle));
+  const modifies = new Map(anciens.filter((a) => a.modifie).map((a) => [cle(a), a]));
   verifier(await supabase.from('liste_articles').delete().eq('liste_id', liste.id).in('source', ['menu', 'essentiel']));
   if (articles.length) {
-    verifier(await supabase.from('liste_articles').insert(articles.map((a) => ({
-      ...a,
-      foyer_id: foyer.id,
-      liste_id: liste.id,
-      coche: dejaCoche.has(a.ingredient_id ?? a.libelle),
-    }))));
+    verifier(await supabase.from('liste_articles').insert(articles.map((a) => {
+      const ancien = modifies.get(cle(a));
+      return {
+        ...a,
+        ...(ancien ? { quantite_nb: ancien.quantite_nb, quantite_texte: ancien.quantite_texte, modifie: true } : {}),
+        foyer_id: foyer.id,
+        liste_id: liste.id,
+        coche: dejaCoche.has(cle(a)),
+      };
+    })));
   }
   return liste;
 }
@@ -61,9 +74,13 @@ export default function Courses({ semaine: semaineParam }) {
   const [preparation, setPreparation] = useState(false);
   const [ajout, setAjout] = useState('');
   const [message, setMessage] = useState(null);
+  const [couverte, setCouverte] = useState(null); // liste de plusieurs semaines qui inclut cette semaine
 
   const charger = useCallback(async () => {
     const l = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id).eq('semaine', semaine).maybeSingle());
+    const avant = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id)
+      .gte('semaine', iso(ajouterJours(depuisIso(semaine), -21))).lte('semaine', iso(ajouterJours(depuisIso(semaine), -7))));
+    setCouverte(avant.find((x) => ajouterJours(depuisIso(x.semaine), 7 * x.nb_semaines) > depuisIso(semaine)) ?? null);
     setListe(l);
     setArticles(l ? verifier(await supabase.from('liste_articles').select('*').eq('liste_id', l.id)) : []);
     if (!l) setPreparation(true);
@@ -93,6 +110,27 @@ export default function Courses({ semaine: semaineParam }) {
   const magasinId = liste?.magasin_id ?? magasinParDefaut?.id;
   const groupes = useMemo(() => grouperParRayon(articles, categories, ordreMagasin(magasinId)), [articles, categories, ordreMagasin, magasinId]);
   const restants = articles.filter((a) => !a.coche).length;
+  const produitParId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
+  // Le texte est recalculé à chaque + / -, et à la génération de la liste
+  const texteQuantite = (a) => a.quantite_texte;
+
+  // + / - : un conditionnement, une pièce, ou 50 g en vrac
+  async function changerQuantite(a, sens) {
+    const base = a.quantite_nb != null ? a : { ...a, quantite_nb: 1, mode_achat: 'libre', unite_achat: a.unite_achat ?? '' };
+    const achatActuel = { nb: Number(base.quantite_nb), unite: base.unite_achat, mode: base.mode_achat };
+    const pas = pasAchat(achatActuel);
+    const minimum = base.mode_achat === 'vrac' ? pas : 1;
+    const nb = a.quantite_nb == null ? (sens > 0 ? 2 : 1) : Math.max(minimum, Number((achatActuel.nb + sens * pas).toFixed(2)));
+    const maj = {
+      quantite_nb: nb,
+      mode_achat: base.mode_achat,
+      unite_achat: base.unite_achat,
+      quantite_texte: texteAchat({ nb, unite: base.unite_achat, mode: base.mode_achat, complement: a.complement }, produitParId.get(a.ingredient_id)),
+      modifie: true,
+    };
+    setArticles((liste_) => liste_.map((x) => (x.id === a.id ? { ...x, ...maj } : x)));
+    verifier(await supabase.from('liste_articles').update(maj).eq('id', a.id));
+  }
 
   async function cocher(a) {
     const coche = !a.coche;
@@ -116,6 +154,10 @@ export default function Courses({ semaine: semaineParam }) {
       ingredient_id: ing?.id ?? null,
       categorie_id: ing?.categorie_id ?? idAutres,
       libelle: texte,
+      quantite_nb: 1,
+      unite_achat: '',
+      mode_achat: 'libre',
+      quantite_texte: '1',
       source: 'manuel',
     }).select().single());
     setArticles([...articles, cree]);
@@ -133,7 +175,7 @@ export default function Courses({ semaine: semaineParam }) {
   }
 
   async function copier() {
-    const texte = groupes.map((g) => `${g.nom}\n${g.items.filter((a) => !a.coche).map((a) => `- ${a.libelle}${a.quantite_texte ? ` : ${a.quantite_texte}` : ''}`).join('\n')}`)
+    const texte = groupes.map((g) => `${g.nom}\n${g.items.filter((a) => !a.coche).map((a) => `- ${a.libelle}${texteQuantite(a) ? ` : ${texteQuantite(a)}` : ''}`).join('\n')}`)
       .filter((t) => t.includes('\n- ')).join('\n\n');
     await navigator.clipboard.writeText(texte);
     setMessage({ ok: 'Liste copiée : colle-la sur le site du drive ou dans un message.' });
@@ -150,9 +192,18 @@ export default function Courses({ semaine: semaineParam }) {
 
       {message && <p className={message.erreur ? 'erreur' : 'info'} onClick={() => setMessage(null)}>{message.erreur ?? message.ok}</p>}
 
+      {!liste && couverte && (
+        <div className="info pile">
+          <p>Cette semaine est déjà comprise dans la liste {periodeListe(couverte.semaine, couverte.nb_semaines)}</p>
+          <button type="button" onClick={() => aller(`courses?semaine=${couverte.semaine}`)}>Ouvrir cette liste</button>
+        </div>
+      )}
+      {liste?.nb_semaines > 1 && <p className="info">Liste pour {liste.nb_semaines} semaines, {periodeListe(liste.semaine, liste.nb_semaines)}</p>}
+
       {preparation ? (
         <Preparation
           semaine={semaine}
+          nbSemainesActuel={liste?.nb_semaines ?? 1}
           magasinId={magasinId}
           aDejaUneListe={Boolean(liste)}
           onAnnuler={liste ? () => setPreparation(false) : null}
@@ -186,10 +237,14 @@ export default function Courses({ semaine: semaineParam }) {
                       <span className="case-a-cocher" aria-hidden="true">{a.coche ? '✓' : ''}</span>
                       <span className="grandit">
                         <span className="libelle">{a.libelle}</span>
+                        {texteQuantite(a) && <span className={`quantite ${a.modifie ? 'modifiee' : ''}`}>{texteQuantite(a)}</span>}
                         {a.detail && <span className="detail">{a.detail}</span>}
                       </span>
-                      {a.quantite_texte && <span className="quantite">{a.quantite_texte}</span>}
                     </button>
+                    <div className="pas-a-pas">
+                      <button type="button" onClick={() => changerQuantite(a, -1)} aria-label={`Moins de ${a.libelle}`}>−</button>
+                      <button type="button" onClick={() => changerQuantite(a, 1)} aria-label={`Plus de ${a.libelle}`}>＋</button>
+                    </div>
                     <button type="button" className="discret retirer" onClick={() => retirer(a)} aria-label={`Retirer ${a.libelle}`}>✕</button>
                   </li>
                 ))}
@@ -209,8 +264,9 @@ export default function Courses({ semaine: semaineParam }) {
   );
 }
 
-function Preparation({ semaine, magasinId, aDejaUneListe, onAnnuler, onGeneree }) {
+function Preparation({ semaine, nbSemainesActuel, magasinId, aDejaUneListe, onAnnuler, onGeneree }) {
   const { foyer, ingredients, idAutres } = useFoyer();
+  const [nbSemaines, setNbSemaines] = useState(nbSemainesActuel);
   const essentiels = ingredients.filter((i) => i.essentiel);
   const [retenus, setRetenus] = useState(() => new Set(essentiels.map((i) => i.id)));
   const [enCours, setEnCours] = useState(false);
@@ -226,7 +282,7 @@ function Preparation({ semaine, magasinId, aDejaUneListe, onAnnuler, onGeneree }
   async function generer() {
     setEnCours(true);
     try {
-      await genererListe({ foyer, ingredients, idAutres, semaine, magasinId, essentielsRetenus: retenus });
+      await genererListe({ foyer, ingredients, idAutres, semaine, nbSemaines, magasinId, essentielsRetenus: retenus });
       await onGeneree();
     } catch (e) {
       setErreur(e.message);
@@ -238,7 +294,18 @@ function Preparation({ semaine, magasinId, aDejaUneListe, onAnnuler, onGeneree }
     <section className="carte pile">
       <h2>{aDejaUneListe ? 'Mettre à jour la liste' : 'Préparer la liste'}</h2>
       <p className="discret">Les ingrédients des recettes du menu sont ajoutés automatiquement, au format vendu en magasin.
-        {aDejaUneListe && ' Tes ajouts manuels et les articles déjà cochés sont conservés.'}</p>
+        {aDejaUneListe && ' Tes ajouts manuels, les articles déjà cochés et les quantités modifiées sont conservés.'}</p>
+      <div className="pile">
+        <h3>Pour combien de semaines ?</h3>
+        <div className="ligne">
+          {[1, 2, 3, 4].map((n) => (
+            <button key={n} type="button" className={nbSemaines === n ? 'puce active' : 'puce'} onClick={() => setNbSemaines(n)}>
+              {n} semaine{n > 1 ? 's' : ''}
+            </button>
+          ))}
+        </div>
+        <p className="discret">Menus {periodeListe(semaine, nbSemaines)}</p>
+      </div>
       {essentiels.length > 0 && (
         <>
           <h3>Essentiels : décoche ce qu'il reste à la maison</h3>

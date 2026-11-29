@@ -10,6 +10,7 @@ import RecetteEdition from './pages/RecetteEdition.jsx';
 import Courses from './pages/Courses.jsx';
 import Impression from './pages/Impression.jsx';
 import Reglages from './pages/Reglages.jsx';
+import ProduitsARelier from './pages/ProduitsARelier.jsx';
 import Navigation from './components/Navigation.jsx';
 
 export default function App() {
@@ -57,6 +58,7 @@ function Contenu() {
     case 'recette': vue = <RecetteEdition id={id} />; break;
     case 'courses': vue = <Courses semaine={params.get('semaine')} />; break;
     case 'reglages': vue = <Reglages />; break;
+    case 'a-relier': vue = <ProduitsARelier />; break;
     default: vue = <Menu semaine={params.get('semaine')} />;
   }
   return (

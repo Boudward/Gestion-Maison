@@ -8,6 +8,14 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.7.0] – 2026-11-29
+
+- **Courses : boutons ＋ et −** sur chaque article. Le pas suit le produit : un conditionnement (paquet, brique, botte…), une pièce, ou 50 g / 50 ml en vrac (100 au-delà du kilo). Une quantité modifiée porte un ✎ et reste telle quelle quand la liste est mise à jour depuis le menu. L'impression et la copie pour le drive reprennent les quantités modifiées.
+- **Liste sur plusieurs semaines** : à la préparation, choix de 1 à 4 semaines. La liste additionne les menus de toute la période. Les semaines suivantes renvoient vers cette liste. L'impression affiche le menu de chaque semaine.
+- **Nouvelle page « Produits à relier »** (Réglages, et bandeau dans Recettes) : les ingrédients de recettes reliés à aucun produit, regroupés par nom (« 50 cl de lait » et « 1 l de lait » forment le groupe « lait »). Pour chaque groupe : relier à un produit existant, créer le produit, ou « Pas dans les courses » (sel, eau…). Le nom est ajouté aux noms du produit : les recettes importées ensuite sont reliées d'office.
+- Page d'une recette : nouveau choix « 🚫 Pas dans les courses » pour une ligne.
+- **Base de données : exécuter `20261129400000_v1_7_0_courses_quantites.sql` dans Supabase.** Les listes déjà créées passent aux boutons ＋/− après « Mettre à jour depuis le menu ».
+
 ## [1.6.0] – 2026-11-29
 
 - **Menu en briques** : chaque recette d'un repas est une brique distincte, avec une couleur par rôle (bleu entrée, vert plat, ocre enfants, rose dessert), son nombre de personnes et sa croix. Une légende rappelle les couleurs.

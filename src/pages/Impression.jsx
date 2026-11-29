@@ -4,6 +4,7 @@ import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleSemaine, lundi, nomJour, semaineParDefaut } from '../lib/dates.js';
 import { grouperParRayon } from '../lib/courses.js';
+import { periodeListe } from './Courses.jsx';
 
 export default function Impression({ semaine: semaineParam }) {
   const { foyer, categories, magasins, magasinParDefaut, ordreMagasin } = useFoyer();
@@ -17,7 +18,7 @@ export default function Impression({ semaine: semaineParam }) {
       const liste = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id).eq('semaine', semaine).maybeSingle());
       const articles = liste ? verifier(await supabase.from('liste_articles').select('*').eq('liste_id', liste.id)) : [];
       const repas = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id)
-        .gte('date', semaine).lte('date', iso(ajouterJours(depuisIso(semaine), 6))));
+        .gte('date', semaine).lte('date', iso(ajouterJours(depuisIso(semaine), 7 * (liste?.nb_semaines ?? 1) - 1))));
       const plats = repas.length ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', repas.map((r) => r.id))) : [];
       const sources = repas.filter((r) => r.etat === 'restes' && r.restes_de).map((r) => r.restes_de);
       const platsSources = sources.length ? verifier(await supabase.from('repas_recettes').select('*').in('id', sources)) : [];
@@ -65,7 +66,7 @@ export default function Impression({ semaine: semaineParam }) {
 
       <article className="feuille-a4">
         <header>
-          <h1>Courses · semaine {libelleSemaine(depuisIso(semaine))}</h1>
+          <h1>Courses · {(donnees.liste?.nb_semaines ?? 1) > 1 ? `${donnees.liste.nb_semaines} semaines, ` : 'semaine '}{(donnees.liste?.nb_semaines ?? 1) > 1 ? periodeListe(semaine, donnees.liste.nb_semaines) : libelleSemaine(depuisIso(semaine))}</h1>
           <span>{magasins.find((m) => m.id === magasinId)?.nom}</span>
         </header>
 
@@ -88,21 +89,21 @@ export default function Impression({ semaine: semaineParam }) {
           ))}
         </div>
 
-        {avecMenu && (
-          <table className="menu-imprime">
+        {avecMenu && Array.from({ length: donnees.liste?.nb_semaines ?? 1 }, (_, n) => ajouterJours(depuisIso(semaine), 7 * n)).map((debut) => (
+          <table key={iso(debut)} className="menu-imprime">
             <thead>
-              <tr><th />{joursDeLaSemaine(depuisIso(semaine)).map((j) => <th key={iso(j)}>{nomJour(j).slice(0, 3)}</th>)}</tr>
+              <tr><th />{joursDeLaSemaine(debut).map((j) => <th key={iso(j)}>{nomJour(j).slice(0, 3)} {j.getDate()}</th>)}</tr>
             </thead>
             <tbody>
               {['midi', 'soir'].map((c) => (
                 <tr key={c}>
                   <th>{c}</th>
-                  {joursDeLaSemaine(depuisIso(semaine)).map((j) => <td key={iso(j)}>{texteRepas(j, c)}</td>)}
+                  {joursDeLaSemaine(debut).map((j) => <td key={iso(j)}>{texteRepas(j, c)}</td>)}
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
+        ))}
       </article>
     </div>
   );

@@ -50,7 +50,7 @@ export default function RecetteEdition({ id }) {
     setLignes(lignes.map((l, j) => (j === i ? { ...l, ...changements } : l)));
     setModifie(true);
   };
-  const aRelier = lignes.filter((l) => !l.ingredient_id).length;
+  const aRelier = lignes.filter((l) => !l.ingredient_id && !l.hors_courses).length;
 
   // Mois où tous les produits saisonniers de la recette sont de saison
   const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
@@ -92,6 +92,7 @@ export default function RecetteEdition({ id }) {
           foyer_id: foyer.id,
           recette_id: id,
           ingredient_id: l.ingredient_id || null,
+          hors_courses: Boolean(l.hors_courses),
           quantite: l.quantite === '' || l.quantite == null ? null : Number(l.quantite),
           unite: l.unite || null,
           texte_original: l.texte_original,
@@ -159,7 +160,7 @@ export default function RecetteEdition({ id }) {
         {aRelier > 0 && <p className="info">{aRelier} ingrédient{aRelier > 1 ? 's' : ''} à relier à un produit du catalogue pour bien tomber dans le bon rayon.</p>}
         <ul className="lignes-ingredients">
           {lignes.map((l, i) => (
-            <li key={i} className={`${l.ingredient_id ? '' : 'a-relier'} ${ligneHorsSaison(l) ? 'ligne-hors-saison' : ''}`}>
+            <li key={i} className={`${l.ingredient_id || l.hors_courses ? '' : 'a-relier'} ${ligneHorsSaison(l) ? 'ligne-hors-saison' : ''}`}>
               <p className="discret">
                 {l.texte_original}
                 {ligneHorsSaison(l) && <span className="saison hors"> · hors saison ({libelleSaison(produitsParId.get(l.ingredient_id).saison)})</span>}
@@ -170,10 +171,16 @@ export default function RecetteEdition({ id }) {
                   <option value="">pièce(s)</option>
                   {Object.entries(LIBELLES_UNITES).map(([code, lib]) => <option key={code} value={code}>{lib}</option>)}
                 </select>
-                <select className="grandit" aria-label="Produit du catalogue" value={l.ingredient_id ?? ''}
-                  onChange={(e) => (e.target.value === '__nouveau' ? setCreation(i) : majLigne(i, { ingredient_id: e.target.value || null }))}>
+                <select className="grandit" aria-label="Produit du catalogue" value={l.hors_courses ? '__hors' : l.ingredient_id ?? ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === '__nouveau') setCreation(i);
+                    else if (v === '__hors') majLigne(i, { ingredient_id: null, hors_courses: true });
+                    else majLigne(i, { ingredient_id: v || null, hors_courses: false });
+                  }}>
                   <option value="">— à relier —</option>
                   <option value="__nouveau">＋ Nouveau produit…</option>
+                  <option value="__hors">🚫 Pas dans les courses (sel, eau…)</option>
                   {parRayon.map((c) => (
                     <optgroup key={c.id} label={c.nom}>
                       {c.items.map((ing) => <option key={ing.id} value={ing.id}>{ing.nom}</option>)}
