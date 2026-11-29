@@ -10,8 +10,14 @@ import { rapprocher } from '../lib/analyse.js';
 // Calcule et enregistre la liste d'une semaine (garde les ajouts manuels et ce qui est déjà coché)
 export async function genererListe({ foyer, ingredients, idAutres, semaine, magasinId, essentielsRetenus }) {
   const fin = iso(ajouterJours(depuisIso(semaine), 6));
-  const repas = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id).gte('date', semaine).lte('date', fin));
-  const ids = [...new Set(repas.filter((r) => r.etat === 'recette' && r.recette_id).map((r) => r.recette_id))];
+  const repasSemaine = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id).gte('date', semaine).lte('date', fin));
+  const avecRecettes = repasSemaine.filter((r) => r.etat === 'recette');
+  const plats = avecRecettes.length
+    ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', avecRecettes.map((r) => r.id)))
+    : [];
+  // Chaque recette d'un repas compte pour son propre nombre de personnes
+  const repas = plats.map((p) => ({ etat: 'recette', recette_id: p.recette_id, nb_personnes: p.nb_personnes }));
+  const ids = [...new Set(plats.map((p) => p.recette_id))];
   const recettes = new Map();
   if (ids.length) {
     const [rec, lignes] = await Promise.all([

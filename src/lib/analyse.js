@@ -63,7 +63,7 @@ function codeUnite(t) {
 function nettoyerNom(nom) {
   return nom
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/^\s*(?:de la|de l'|de l’|des|du|de|d'|d’)\s*/i, '')
+    .replace(/^\s*(?:de la\s|de l['’]|des\s|du\s|de\s|d['’])\s*/i, '')
     .replace(/^\s*[-–:,]\s*/, '')
     .replace(/\s+/g, ' ')
     .replace(/[\s,.;:]+$/, '')

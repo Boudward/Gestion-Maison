@@ -8,6 +8,18 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.4.0] – 2026-11-29
+
+- **Plusieurs recettes par repas** : chaque recette a un rôle (entrée, plat, enfants, dessert) et son propre nombre de personnes. Exemple : quiche pour 4, pâtes pour les 2 enfants, crêpes en dessert.
+  - Dans le créneau : « ＋ Ajouter une recette », choix du rôle, puis recette de la bibliothèque ou lien Jow. Le rôle et le nombre de personnes restent modifiables, la croix retire une recette.
+  - Le menu affiche toutes les recettes du repas, avec leur rôle.
+  - La liste de courses additionne les ingrédients de toutes les recettes, chacune pour son nombre de personnes.
+  - Les restes portent sur une recette précise d'un repas précédent, qui est cuisinée pour plus de personnes.
+  - « Marquer cuisiné » compte une réalisation pour chaque recette du repas, et chacune peut être notée.
+  - L'impression A4 affiche toutes les recettes du repas.
+- Correction : « 50 cl de lait » était lu « it » (l'article « de la » mangeait le début de « lait »). Les recettes déjà importées avec ce défaut gardent une ligne à relier au produit lait.
+- **Base de données : exécuter `20261129100000_v1_4_0_plusieurs_recettes.sql` dans Supabase.** Les repas déjà planifiés sont repris automatiquement.
+
 ## [1.3.0] – 2026-11-29
 
 - **Saisonnalité des produits** : chaque produit peut avoir ses mois de saison (12 cases à cocher dans sa fiche ; aucune = toute l'année). Le calendrier des fruits et légumes du catalogue de départ est prérempli (tomate, courgette, poireau, chou-fleur, pomme…). Le catalogue affiche la saison de chaque produit.

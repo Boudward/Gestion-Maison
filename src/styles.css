@@ -219,3 +219,10 @@ textarea { resize: vertical; }
 .saison { font-size: 0.8rem; color: var(--vert); }
 .saison.hors { color: var(--orange); }
 .pastille.hors { background: #fdf1e7; color: var(--orange); }
+
+/* Plusieurs recettes par repas */
+.ligne-plat { display: block; }
+.ligne-plat .role { font-size: 0.75rem; color: var(--doux); text-transform: uppercase; }
+.plats { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.plats .carte { padding: 0.7rem; }
+.role-select { width: auto; }

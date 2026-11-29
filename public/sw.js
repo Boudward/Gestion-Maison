@@ -1,6 +1,6 @@
 // Service worker minimal : permet l'installation et garde l'appli disponible si le réseau coupe.
 // Les données (Supabase) passent toujours par le réseau.
-const CACHE = 'maison-v1.3.0';
+const CACHE = 'maison-v1.4.0';
 
 self.addEventListener('install', () => self.skipWaiting());
 

@@ -12,11 +12,20 @@ import { aUneSaison, horsSaison } from '../lib/saisons.js';
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
   vide: { libelle: 'À planifier', icone: '＋' },
-  recette: { libelle: 'Recette', icone: '🍽️' },
+  recette: { libelle: 'Recettes', icone: '🍽️' },
   restes: { libelle: 'Restes', icone: '♻️' },
   saute: { libelle: 'Pas à la maison', icone: '🚪' },
   absent: { libelle: 'Absents', icone: '—' },
 };
+// Rôle d'une recette dans un repas, dans l'ordre du repas
+export const ROLES = [
+  { id: 'entree', libelle: 'Entrée' },
+  { id: 'plat', libelle: 'Plat' },
+  { id: 'enfants', libelle: 'Enfants' },
+  { id: 'dessert', libelle: 'Dessert' },
+];
+const rangRole = (r) => ROLES.findIndex((x) => x.id === r);
+const libelleRole = (r) => ROLES.find((x) => x.id === r)?.libelle ?? r;
 
 export default function Menu({ semaine }) {
   const { foyer, ingredients } = useFoyer();
@@ -25,6 +34,7 @@ export default function Menu({ semaine }) {
   const jours = useMemo(() => joursDeLaSemaine(debut), [debutIso]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [repas, setRepas] = useState([]);
+  const [plats, setPlats] = useState([]); // recettes des repas de la semaine (table repas_recettes)
   const [recettes, setRecettes] = useState([]);
   const [compositions, setCompositions] = useState(new Map()); // recette -> produits
   const [ouvert, setOuvert] = useState(null); // { date, creneau }
@@ -39,7 +49,11 @@ export default function Menu({ semaine }) {
         .eq('foyer_id', foyer.id),
       supabase.from('recette_ingredients').select('recette_id, ingredient_id').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
+    // Plats de la semaine, plus ceux d'où viennent des restes
+    const ids = [...new Set(r.map((x) => x.id))];
+    const p = ids.length ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', ids)) : [];
     setRepas(r);
+    setPlats(p);
     setRecettes(rec);
     const m = new Map();
     for (const l of compo) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), l.ingredient_id]);
@@ -52,57 +66,82 @@ export default function Menu({ semaine }) {
 
   const recetteParId = useMemo(() => new Map(recettes.map((r) => [r.id, r])), [recettes]);
   const produitsParId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
-  // Saisonnalité d'une recette pour un mois : produits hors saison, et si elle contient des produits de saison
   const saisonDe = useCallback((recetteId, mois) => {
     const ids = compositions.get(recetteId) ?? [];
-    return {
-      hors: horsSaison(ids, produitsParId, mois),
-      saisonniere: ids.some((id) => aUneSaison(produitsParId.get(id))),
-    };
+    return { hors: horsSaison(ids, produitsParId, mois), saisonniere: ids.some((id) => aUneSaison(produitsParId.get(id))) };
   }, [compositions, produitsParId]);
 
-  // Créneau tel qu'affiché : la ligne enregistrée, sinon la valeur par défaut
+  const platsDe = (repasId) => plats
+    .filter((p) => p.repas_id === repasId)
+    .sort((a, b) => rangRole(a.role) - rangRole(b.role) || a.position - b.position);
+
+  // Créneau tel qu'affiché : la ligne enregistrée (avec ses recettes), sinon la valeur par défaut
   function creneau(date, nom) {
     const d = iso(date);
     const ligne = repas.find((r) => r.date === d && r.creneau === nom);
-    if (ligne) return ligne;
+    if (ligne) {
+      const sesPlats = platsDe(ligne.id);
+      return { ...ligne, plats: sesPlats, etat: ligne.etat === 'recette' && !sesPlats.length ? 'vide' : ligne.etat };
+    }
     const absentParDefaut = nom === 'midi' && !estWeekend(date) && foyer.midis_semaine_absents;
-    return { date: d, creneau: nom, etat: absentParDefaut ? 'absent' : 'vide', nb_personnes: foyer.nb_personnes_defaut };
+    return { date: d, creneau: nom, etat: absentParDefaut ? 'absent' : 'vide', nb_personnes: foyer.nb_personnes_defaut, plats: [] };
   }
 
-  async function enregistrer(slot, changements) {
+  async function ajusterPlat(platId, delta) {
+    const p = plats.find((x) => x.id === platId);
+    if (!p || !delta) return;
+    verifier(await supabase.from('repas_recettes').update({ nb_personnes: Math.max(1, p.nb_personnes + delta) }).eq('id', platId));
+  }
+
+  // Enregistre l'état du créneau (et répercute les restes sur la recette d'origine)
+  async function enregistrerRepas(slot, changements) {
     const ligne = {
       foyer_id: foyer.id,
       date: slot.date,
       creneau: slot.creneau,
       etat: slot.etat,
-      recette_id: slot.recette_id ?? null,
       nb_personnes: slot.nb_personnes,
-      repas_source_id: slot.repas_source_id ?? null,
+      restes_de: slot.restes_de ?? null,
       cuisine: slot.cuisine ?? false,
       ...changements,
     };
-    if (ligne.etat !== 'recette' && ligne.etat !== 'restes') ligne.recette_id = null;
-    if (ligne.etat !== 'restes') ligne.repas_source_id = null;
+    if (ligne.etat !== 'restes') ligne.restes_de = null;
 
-    // Restes : le repas d'origine est cuisiné pour plus de personnes
-    const ancienneSource = slot.etat === 'restes' ? slot.repas_source_id : null;
-    const nouvelleSource = ligne.etat === 'restes' ? ligne.repas_source_id : null;
-    if (ancienneSource && ancienneSource !== nouvelleSource) await ajusterSource(ancienneSource, -slot.nb_personnes);
-    if (nouvelleSource && nouvelleSource !== ancienneSource) await ajusterSource(nouvelleSource, ligne.nb_personnes);
-    if (nouvelleSource && nouvelleSource === ancienneSource && ligne.nb_personnes !== slot.nb_personnes) {
-      await ajusterSource(nouvelleSource, ligne.nb_personnes - slot.nb_personnes);
+    const ancienne = slot.etat === 'restes' ? slot.restes_de : null;
+    const nouvelle = ligne.restes_de;
+    if (ancienne && ancienne !== nouvelle) await ajusterPlat(ancienne, -slot.nb_personnes);
+    if (nouvelle && nouvelle !== ancienne) await ajusterPlat(nouvelle, ligne.nb_personnes);
+    if (nouvelle && nouvelle === ancienne) await ajusterPlat(nouvelle, ligne.nb_personnes - slot.nb_personnes);
+
+    const enregistre = verifier(await supabase.from('repas').upsert(ligne, { onConflict: 'foyer_id,date,creneau' }).select().single());
+    // Un créneau qui n'est plus « recettes » perd ses recettes
+    if (ligne.etat !== 'recette' && slot.plats?.length) {
+      verifier(await supabase.from('repas_recettes').delete().eq('repas_id', enregistre.id));
     }
-
-    verifier(await supabase.from('repas').upsert(ligne, { onConflict: 'foyer_id,date,creneau' }));
-    await charger();
+    return enregistre;
   }
 
-  async function ajusterSource(id, delta) {
-    const source = repas.find((r) => r.id === id);
-    if (!source) return;
-    const nb = Math.max(1, source.nb_personnes + delta);
-    verifier(await supabase.from('repas').update({ nb_personnes: nb }).eq('id', id));
+  async function ajouterPlat(slot, recetteId, role) {
+    const r = slot.etat === 'recette' && slot.id
+      ? slot
+      : await enregistrerRepas(slot, { etat: 'recette', cuisine: false });
+    verifier(await supabase.from('repas_recettes').insert({
+      foyer_id: foyer.id,
+      repas_id: r.id,
+      recette_id: recetteId,
+      role,
+      nb_personnes: slot.nb_personnes,
+      position: slot.plats.length,
+    }));
+  }
+
+  async function modifierPlat(plat, changements) {
+    verifier(await supabase.from('repas_recettes').update(changements).eq('id', plat.id));
+  }
+
+  async function retirerPlat(slot, plat) {
+    verifier(await supabase.from('repas_recettes').delete().eq('id', plat.id));
+    if (slot.plats.length === 1) verifier(await supabase.from('repas').update({ etat: 'vide', cuisine: false }).eq('id', slot.id));
   }
 
   async function dupliquerSemainePrecedente() {
@@ -112,21 +151,39 @@ export default function Menu({ semaine }) {
       setErreur('La semaine précédente est vide.');
       return;
     }
+    const platsAvant = verifier(await supabase.from('repas_recettes').select('*').in('repas_id', avant.map((r) => r.id)));
     // Les restes ne sont pas recopiés : ils dépendent d'un repas précis
-    const copies = avant.filter((r) => r.etat !== 'restes').map((r) => ({
-      foyer_id: foyer.id,
-      date: iso(ajouterJours(depuisIso(r.date), 7)),
-      creneau: r.creneau,
-      etat: r.etat,
-      recette_id: r.recette_id,
-      nb_personnes: r.etat === 'recette' ? foyer.nb_personnes_defaut : r.nb_personnes,
-    }));
-    verifier(await supabase.from('repas').upsert(copies, { onConflict: 'foyer_id,date,creneau' }));
+    for (const r of avant.filter((x) => x.etat !== 'restes')) {
+      const copie = verifier(await supabase.from('repas').upsert({
+        foyer_id: foyer.id,
+        date: iso(ajouterJours(depuisIso(r.date), 7)),
+        creneau: r.creneau,
+        etat: r.etat,
+        nb_personnes: foyer.nb_personnes_defaut,
+      }, { onConflict: 'foyer_id,date,creneau' }).select().single());
+      const sesPlats = platsAvant.filter((p) => p.repas_id === r.id);
+      if (sesPlats.length) {
+        verifier(await supabase.from('repas_recettes').insert(sesPlats.map((p) => ({
+          foyer_id: foyer.id, repas_id: copie.id, recette_id: p.recette_id, role: p.role, nb_personnes: p.nb_personnes, position: p.position,
+        }))));
+      }
+    }
     await charger();
   }
 
+  // Exécute une action puis recharge, en affichant l'erreur éventuelle
+  const agir = (action) => async (...args) => {
+    try {
+      await action(...args);
+      await charger();
+    } catch (e) {
+      setErreur(e.message);
+    }
+  };
+
   const slotOuvert = ouvert ? creneau(depuisIso(ouvert.date), ouvert.creneau) : null;
-  const nbPlanifies = repas.filter((r) => r.etat === 'recette' && r.recette_id).length;
+  const nbPlanifies = repas.filter((r) => r.etat === 'recette' && platsDe(r.id).length).length;
+  const platParId = new Map(plats.map((p) => [p.id, p]));
 
   return (
     <>
@@ -149,15 +206,27 @@ export default function Menu({ semaine }) {
             <h3>{nomJour(jour)} <span className="discret">{libelleCourt(jour)}</span></h3>
             {CRENEAUX.map((nom) => {
               const s = creneau(jour, nom);
-              const rec = s.recette_id ? recetteParId.get(s.recette_id) : null;
+              const source = s.etat === 'restes' ? platParId.get(s.restes_de) : null;
+              const horsSaisonRepas = s.plats.some((p) => saisonDe(p.recette_id, jour.getMonth() + 1).hors.length > 0);
               return (
                 <button key={nom} type="button" className={`creneau etat-${s.etat}`} onClick={() => setOuvert({ date: s.date, creneau: nom })}>
                   <span className="creneau-nom">{nom}</span>
                   <span className="creneau-contenu">
-                    {s.etat === 'recette' && rec ? rec.titre : s.etat === 'restes' ? `Restes${rec ? ` : ${rec.titre}` : ''}` : ETATS[s.etat].libelle}
+                    {s.etat === 'recette' && s.plats.map((p) => (
+                      <span key={p.id} className="ligne-plat">
+                        {p.role !== 'plat' && <span className="role">{libelleRole(p.role)} · </span>}
+                        {recetteParId.get(p.recette_id)?.titre}
+                        {p.role === 'enfants' && <span className="discret"> ({p.nb_personnes})</span>}
+                      </span>
+                    ))}
+                    {s.etat === 'restes' && `Restes${source ? ` : ${recetteParId.get(source.recette_id)?.titre ?? ''}` : ''}`}
+                    {s.etat !== 'recette' && s.etat !== 'restes' && ETATS[s.etat].libelle}
                   </span>
-                  {s.etat === 'recette' && rec && saisonDe(rec.id, jour.getMonth() + 1).hors.length > 0 && <span className="pastille hors">hors saison</span>}
-                  {(s.etat === 'recette' || s.etat === 'restes') && <span className="pastille">{s.nb_personnes} p.</span>}
+                  {horsSaisonRepas && <span className="pastille hors">hors saison</span>}
+                  {s.etat === 'recette' && (
+                    <span className="pastille">{Math.max(...s.plats.filter((p) => p.role === 'plat').map((p) => p.nb_personnes), s.plats[0].nb_personnes)} p.</span>
+                  )}
+                  {s.etat === 'restes' && <span className="pastille">{s.nb_personnes} p.</span>}
                   {s.cuisine && <span className="pastille ok">✓</span>}
                 </button>
               );
@@ -178,26 +247,16 @@ export default function Menu({ semaine }) {
           slot={slotOuvert}
           recettes={recettes}
           recetteParId={recetteParId}
-          repasSemaine={repas}
+          sourcesRestes={repas
+            .filter((r) => r.etat === 'recette' && `${r.date}-${r.creneau === 'midi' ? 0 : 1}` < `${slotOuvert.date}-${slotOuvert.creneau === 'midi' ? 0 : 1}`)
+            .flatMap((r) => platsDe(r.id).map((p) => ({ ...p, date: r.date, creneau: r.creneau })))}
           saisonDe={saisonDe}
-          onEnregistrer={async (changements) => {
-            try {
-              await enregistrer(slotOuvert, changements);
-            } catch (e) {
-              setErreur(e.message);
-            }
-          }}
-          onCuisine={async (note) => {
-            try {
-              if (!slotOuvert.cuisine) verifier(await supabase.rpc('marquer_cuisine', { repas_id: slotOuvert.id }));
-              if (note !== undefined && slotOuvert.recette_id) {
-                verifier(await supabase.from('recettes').update({ note }).eq('id', slotOuvert.recette_id));
-              }
-              await charger();
-            } catch (e) {
-              setErreur(e.message);
-            }
-          }}
+          onEtat={agir((changements) => enregistrerRepas(slotOuvert, changements))}
+          onAjouterPlat={agir((recetteId, role) => ajouterPlat(slotOuvert, recetteId, role))}
+          onModifierPlat={agir(modifierPlat)}
+          onRetirerPlat={agir((plat) => retirerPlat(slotOuvert, plat))}
+          onCuisine={agir(async () => verifier(await supabase.rpc('marquer_cuisine', { repas_id: slotOuvert.id })))}
+          onNoter={agir(async (recetteId, note) => verifier(await supabase.from('recettes').update({ note }).eq('id', recetteId)))}
           onFermer={() => setOuvert(null)}
           onInfo={setInfo}
         />
@@ -206,14 +265,17 @@ export default function Menu({ semaine }) {
   );
 }
 
-function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, saisonDe, onEnregistrer, onCuisine, onFermer, onInfo }) {
-  const [vue, setVue] = useState(slot.etat === 'vide' ? 'choisir' : 'resume');
+function EditionCreneau({
+  slot, recettes, recetteParId, sourcesRestes, saisonDe,
+  onEtat, onAjouterPlat, onModifierPlat, onRetirerPlat, onCuisine, onNoter, onFermer, onInfo,
+}) {
+  const [vue, setVue] = useState(slot.etat === 'vide' ? 'ajouter' : 'resume');
+  const [role, setRole] = useState(slot.plats.some((p) => p.role === 'plat') ? 'dessert' : 'plat');
   const [recherche, setRecherche] = useState('');
-  const rec = slot.recette_id ? recetteParId.get(slot.recette_id) : null;
   const date = depuisIso(slot.date);
   const titre = `${nomJour(date)} ${libelleCourt(date)} · ${slot.creneau}`;
-
   const mois = date.getMonth() + 1;
+
   // Recettes de saison d'abord, puis favoris, puis les mieux notées
   const liste = recettes
     .filter((r) => r.titre.toLowerCase().includes(recherche.toLowerCase()))
@@ -221,53 +283,85 @@ function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, saisonDe, 
     .sort((a, b) => Number(a.hors.length > 0) - Number(b.hors.length > 0) || Number(b.favori) - Number(a.favori)
       || (b.note ?? 0) - (a.note ?? 0) || a.titre.localeCompare(b.titre, 'fr'));
 
-  // Repas cuisinés plus tôt dans la semaine, qui peuvent donner des restes
-  const rang = (r) => `${r.date}-${r.creneau === 'midi' ? 0 : 1}`;
-  const sources = repasSemaine.filter((r) => r.etat === 'recette' && r.recette_id && rang(r) < rang(slot));
+  async function ajouter(recetteId) {
+    await onAjouterPlat(recetteId, role);
+    setRecherche('');
+    setVue('resume');
+  }
 
-  async function choisir(changements) {
-    await onEnregistrer(changements);
+  async function etat(changements) {
+    await onEtat(changements);
     onFermer();
   }
+
+  const source = slot.etat === 'restes' ? sourcesRestes.find((p) => p.id === slot.restes_de) : null;
 
   return (
     <Feuille titre={titre} onFermer={onFermer}>
       {vue === 'resume' && (
         <div className="pile">
-          {(slot.etat === 'recette' || slot.etat === 'restes') && (
+          {slot.etat === 'recette' && (
             <>
-              <p className="gros">{slot.etat === 'restes' ? '♻️ Restes' : '🍽️'} {rec?.titre ?? ''}</p>
-              <Compteur valeur={slot.nb_personnes} onChange={(n) => onEnregistrer({ nb_personnes: n })} />
-              {slot.etat === 'recette' && rec && (
-                <div className="ligne">
-                  <a className="bouton" href={`#/recette/${rec.id}`}>Voir la recette</a>
-                  {slot.cuisine
-                    ? <span className="pastille ok">Cuisiné ✓</span>
-                    : <button type="button" onClick={() => onCuisine()}>Marquer cuisiné</button>}
-                </div>
-              )}
-              {slot.etat === 'recette' && rec && slot.cuisine && (
-                <label className="pile">Ta note
-                  <Etoiles note={rec.note} onChange={(n) => onCuisine(n)} taille="1.8rem" />
-                </label>
-              )}
+              <ul className="plats">
+                {slot.plats.map((p) => {
+                  const rec = recetteParId.get(p.recette_id);
+                  return (
+                    <li key={p.id} className="carte pile">
+                      <div className="ligne">
+                        <select className="role-select" value={p.role} onChange={(e) => onModifierPlat(p, { role: e.target.value })} aria-label="Rôle dans le repas">
+                          {ROLES.map((r) => <option key={r.id} value={r.id}>{r.libelle}</option>)}
+                        </select>
+                        <a className="grandit" href={`#/recette/${p.recette_id}`}>{rec?.titre}</a>
+                        <button type="button" className="discret retirer" onClick={() => onRetirerPlat(p)} aria-label={`Retirer ${rec?.titre}`}>✕</button>
+                      </div>
+                      <Compteur valeur={p.nb_personnes} onChange={(n) => onModifierPlat(p, { nb_personnes: n })} />
+                      {slot.cuisine && rec && <Etoiles note={rec.note} onChange={(n) => onNoter(rec.id, n)} taille="1.5rem" />}
+                    </li>
+                  );
+                })}
+              </ul>
+              <button type="button" onClick={() => setVue('ajouter')}>＋ Ajouter une recette (entrée, dessert, enfants…)</button>
+              {slot.cuisine
+                ? <span className="pastille ok">Cuisiné ✓ · note les recettes ci-dessus</span>
+                : <button type="button" onClick={() => onCuisine()}>Marquer cuisiné</button>}
+            </>
+          )}
+          {slot.etat === 'restes' && (
+            <>
+              <p className="gros">♻️ Restes {source ? `: ${recetteParId.get(source.recette_id)?.titre ?? ''}` : ''}</p>
+              <Compteur valeur={slot.nb_personnes} onChange={(n) => onEtat({ nb_personnes: n })} />
             </>
           )}
           {(slot.etat === 'saute' || slot.etat === 'absent') && <p className="gros">{ETATS[slot.etat].icone} {ETATS[slot.etat].libelle}</p>}
-          <button type="button" onClick={() => setVue('choisir')}>Changer</button>
+          <div className="ligne choix-rapides">
+            {slot.etat !== 'recette' && <button type="button" onClick={() => setVue('ajouter')}>🍽️ Recettes</button>}
+            <button type="button" onClick={() => setVue('restes')} disabled={!sourcesRestes.length}>♻️ Restes</button>
+            <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Pas à la maison</button>
+            <button type="button" onClick={() => etat({ etat: 'absent' })}>— Absents</button>
+            <button type="button" onClick={() => etat({ etat: 'vide' })}>Vider</button>
+          </div>
         </div>
       )}
 
-      {vue === 'choisir' && (
+      {vue === 'ajouter' && (
         <div className="pile">
-          <div className="ligne choix-rapides">
-            <button type="button" onClick={() => setVue('restes')} disabled={!sources.length}>♻️ Restes</button>
-            <button type="button" onClick={() => choisir({ etat: 'saute' })}>🚪 Pas à la maison</button>
-            <button type="button" onClick={() => choisir({ etat: 'absent' })}>— Absents</button>
-            {slot.etat !== 'vide' && <button type="button" onClick={() => choisir({ etat: 'vide' })}>Vider</button>}
+          {slot.etat === 'vide' && (
+            <div className="ligne choix-rapides">
+              <button type="button" onClick={() => setVue('restes')} disabled={!sourcesRestes.length}>♻️ Restes</button>
+              <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Pas à la maison</button>
+              <button type="button" onClick={() => etat({ etat: 'absent' })}>— Absents</button>
+            </div>
+          )}
+          <div className="pile">
+            <h3>Ajouter</h3>
+            <div className="ligne filtres">
+              {ROLES.map((r) => (
+                <button key={r.id} type="button" className={role === r.id ? 'puce active' : 'puce'} onClick={() => setRole(r.id)}>{r.libelle}</button>
+              ))}
+            </div>
           </div>
           <ImportJow onImportee={async (recette, nbARelier) => {
-            await choisir({ etat: 'recette', recette_id: recette.id, cuisine: false });
+            await ajouter(recette.id);
             onInfo({ recette, nbARelier });
           }} />
           <h3>Ou dans nos recettes</h3>
@@ -275,7 +369,7 @@ function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, saisonDe, 
           <ul className="liste-choix">
             {liste.map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => choisir({ etat: 'recette', recette_id: r.id, cuisine: false })}>
+                <button type="button" onClick={() => ajouter(r.id)}>
                   {r.image_url ? <img src={r.image_url} alt="" /> : <span className="vignette" />}
                   <span className="grandit">
                     {r.favori ? '♥ ' : ''}{r.titre}
@@ -292,23 +386,24 @@ function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, saisonDe, 
           </ul>
           {!recettes.length && <p className="discret">Aucune recette pour l'instant.</p>}
           <a className="bouton" href="#/recettes">＋ Importer ou créer une recette</a>
+          {slot.etat !== 'vide' && <button type="button" className="lien" onClick={() => setVue('resume')}>Retour</button>}
         </div>
       )}
 
       {vue === 'restes' && (
         <div className="pile">
-          <p className="discret">Choisis le repas dont tu manges les restes : il sera cuisiné pour {slot.nb_personnes} personnes de plus.</p>
+          <p className="discret">Choisis la recette dont tu manges les restes : elle sera cuisinée pour {slot.nb_personnes} personnes de plus.</p>
           <ul className="liste-choix">
-            {sources.map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => choisir({ etat: 'restes', repas_source_id: s.id, recette_id: s.recette_id })}>
-                  <span className="grandit">{recetteParId.get(s.recette_id)?.titre}</span>
-                  <span className="discret">{nomJour(depuisIso(s.date))} {s.creneau}</span>
+            {sourcesRestes.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => etat({ etat: 'restes', restes_de: p.id })}>
+                  <span className="grandit">{recetteParId.get(p.recette_id)?.titre}</span>
+                  <span className="discret">{nomJour(depuisIso(p.date))} {p.creneau}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" className="lien" onClick={() => setVue('choisir')}>Retour</button>
+          <button type="button" className="lien" onClick={() => setVue(slot.etat === 'vide' ? 'ajouter' : 'resume')}>Retour</button>
         </div>
       )}
     </Feuille>

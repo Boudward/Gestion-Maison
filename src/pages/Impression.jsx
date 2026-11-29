@@ -16,9 +16,14 @@ export default function Impression({ semaine: semaineParam }) {
     (async () => {
       const liste = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id).eq('semaine', semaine).maybeSingle());
       const articles = liste ? verifier(await supabase.from('liste_articles').select('*').eq('liste_id', liste.id)) : [];
-      const repas = verifier(await supabase.from('repas').select('*, recettes(titre)').eq('foyer_id', foyer.id)
+      const repas = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id)
         .gte('date', semaine).lte('date', iso(ajouterJours(depuisIso(semaine), 6))));
-      setDonnees({ liste, articles, repas });
+      const plats = repas.length ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', repas.map((r) => r.id))) : [];
+      const sources = repas.filter((r) => r.etat === 'restes' && r.restes_de).map((r) => r.restes_de);
+      const platsSources = sources.length ? verifier(await supabase.from('repas_recettes').select('*').in('id', sources)) : [];
+      const idsRecettes = [...new Set([...plats, ...platsSources].map((p) => p.recette_id))];
+      const recettes = idsRecettes.length ? verifier(await supabase.from('recettes').select('id, titre').in('id', idsRecettes)) : [];
+      setDonnees({ liste, articles, repas, plats: [...new Map([...plats, ...platsSources].map((p) => [p.id, p])).values()], titres: new Map(recettes.map((r) => [r.id, r.titre])) });
     })();
   }, [foyer.id, semaine]);
 
@@ -35,8 +40,17 @@ export default function Impression({ semaine: semaineParam }) {
   const texteRepas = (date, creneau) => {
     const r = repasDe(date, creneau);
     if (!r) return creneau === 'midi' && !estWeekend(date) && foyer.midis_semaine_absents ? '—' : '';
-    if (r.etat === 'recette') return r.recettes?.titre ?? '';
-    if (r.etat === 'restes') return `Restes${r.recettes?.titre ? ` (${r.recettes.titre})` : ''}`;
+    const ordre = ['entree', 'plat', 'enfants', 'dessert'];
+    if (r.etat === 'recette') {
+      return donnees.plats.filter((p) => p.repas_id === r.id)
+        .sort((a, b) => ordre.indexOf(a.role) - ordre.indexOf(b.role))
+        .map((p) => `${p.role === 'enfants' ? 'Enfants : ' : ''}${donnees.titres.get(p.recette_id) ?? ''}`)
+        .join(' + ');
+    }
+    if (r.etat === 'restes') {
+      const source = donnees.plats.find((p) => p.id === r.restes_de);
+      return `Restes${source ? ` (${donnees.titres.get(source.recette_id) ?? ''})` : ''}`;
+    }
     return { saute: 'Pas à la maison', absent: '—', vide: '' }[r.etat];
   };
 

@@ -29,6 +29,10 @@ test('analyse des lignes', () => {
   assert.deepEqual(analyserLigne('Sel, poivre'), { quantite: null, unite: null, nom: 'Sel, poivre' });
   assert.deepEqual(analyserLigne('Oeufs x3'), { quantite: 3, unite: null, nom: 'Oeufs' });
   assert.deepEqual(analyserLigne('2 gousses d’ail'), { quantite: 2, unite: 'gousse', nom: 'ail' });
+  assert.deepEqual(analyserLigne('50 cl de lait'), { quantite: 50, unite: 'cl', nom: 'lait' });
+  assert.deepEqual(analyserLigne('1 c. à s. de la sauce soja'), { quantite: 1, unite: 'cs', nom: 'sauce soja' });
+  assert.deepEqual(analyserLigne("100 g de l'emmental"), { quantite: 100, unite: 'g', nom: 'emmental' });
+  assert.deepEqual(analyserLigne('200 g des lardons'), { quantite: 200, unite: 'g', nom: 'lardons' });
 });
 
 test('rapprochement avec le catalogue', () => {
