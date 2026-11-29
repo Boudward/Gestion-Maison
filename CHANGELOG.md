@@ -8,6 +8,14 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.5.0] – 2026-11-29
+
+- **Recette : produits hors saison en surbrillance** (fond orangé, avec leur période de saison). Les formes en conserve, surgelées ou séchées (chair, pulpe, coulis ou concentré de tomate, tomates pelées, petits pois surgelés…) ne sont jamais signalées. Elles ne rendent plus une recette « hors saison » dans le menu ni dans le filtre « De saison ».
+- « Chair de tomate », « pulpe de tomate », « tomates en conserve »… sont rattachées au produit en conserve (rayon épicerie) et non à la tomate fraîche.
+- **Menu : déplacer un repas** par cliquer-glisser vers un autre moment de la semaine (au doigt : appui long puis glisser). Vers une case libre, le repas est déplacé ; vers une case occupée, les deux repas sont échangés. Les recettes, nombres de personnes et restes suivent.
+- **Menu : petite croix ✕ sur chaque recette** (et sur les restes) pour la retirer sans ouvrir le repas.
+- **Base de données : exécuter `20261129200000_v1_5_0_conserves.sql` dans Supabase.**
+
 ## [1.4.0] – 2026-11-29
 
 - **Plusieurs recettes par repas** : chaque recette a un rôle (entrée, plat, enfants, dessert) et son propre nombre de personnes. Exemple : quiche pour 4, pâtes pour les 2 enfants, crêpes en dessert.

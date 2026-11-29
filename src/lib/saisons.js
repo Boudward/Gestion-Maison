@@ -33,3 +33,23 @@ export function libelleSaison(saison) {
   }
   return mois.map((m) => MOIS_COURTS[m - 1]).join(', ');
 }
+
+// Forme conservée d'un produit (conserve, surgelé, séché…) : disponible toute l'année.
+// "chair de tomate", "tomates pelées en boîte", "petits pois surgelés" -> vrai
+const MOTS_CONSERVE = ['conserve', 'boite', 'bocal', 'concasse', 'pele', 'pulpe', 'chair', 'coulis', 'passata',
+  'puree', 'concentre', 'surgele', 'congele', 'seche', 'sec', 'confit', 'en poudre', 'deshydrate', 'jus'];
+
+const racine = (m) => m.replace(/[es]+$/, '');
+const RACINES = MOTS_CONSERVE.map((m) => ` ${m.split(' ').map(racine).join(' ')} `);
+
+export function estFormeConservee(texte) {
+  const mots = String(texte ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).map(racine);
+  const joint = ` ${mots.join(' ')} `;
+  return RACINES.some((r) => joint.includes(r));
+}
+
+// Produits d'une recette concernés par la saison : on écarte les lignes en conserve, surgelées…
+export function produitsSaisonniersDe(lignes) {
+  return lignes.filter((l) => l.ingredient_id && !estFormeConservee(l.texte_original)).map((l) => l.ingredient_id);
+}

@@ -4,7 +4,7 @@ import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
 import { creerRecette, importerDepuisUrl } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
-import { aUneSaison, horsSaison } from '../lib/saisons.js';
+import { aUneSaison, horsSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 
 const FILTRES = [
   { id: 'toutes', libelle: 'Toutes' },
@@ -26,10 +26,10 @@ export default function Recettes() {
   useEffect(() => {
     supabase.from('recettes').select('*').eq('foyer_id', foyer.id).order('titre')
       .then((r) => setRecettes(verifier(r)));
-    supabase.from('recette_ingredients').select('recette_id, ingredient_id').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null)
+    supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null)
       .then((r) => {
         const m = new Map();
-        for (const l of verifier(r)) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), l.ingredient_id]);
+        for (const l of verifier(r)) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), ...produitsSaisonniersDe([l])]);
         setCompositions(m);
       });
   }, [foyer.id]);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
@@ -7,7 +7,7 @@ import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import Feuille from '../components/Feuille.jsx';
 import Etoiles from '../components/Etoiles.jsx';
 import ImportJow from '../components/ImportJow.jsx';
-import { aUneSaison, horsSaison } from '../lib/saisons.js';
+import { aUneSaison, horsSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
@@ -47,7 +47,7 @@ export default function Menu({ semaine }) {
         .gte('date', debutIso).lte('date', iso(ajouterJours(debut, 6))),
       supabase.from('recettes').select('id, titre, image_url, portions, note, favori, nb_realisations, derniere_realisation')
         .eq('foyer_id', foyer.id),
-      supabase.from('recette_ingredients').select('recette_id, ingredient_id').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
+      supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
     // Plats de la semaine, plus ceux d'où viennent des restes
     const ids = [...new Set(r.map((x) => x.id))];
@@ -56,7 +56,8 @@ export default function Menu({ semaine }) {
     setPlats(p);
     setRecettes(rec);
     const m = new Map();
-    for (const l of compo) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), l.ingredient_id]);
+    // Les lignes en conserve, surgelées… ne comptent pas pour la saison
+    for (const l of compo) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), ...produitsSaisonniersDe([l])]);
     setCompositions(m);
   }, [foyer.id, debutIso]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,6 +76,8 @@ export default function Menu({ semaine }) {
     .filter((p) => p.repas_id === repasId)
     .sort((a, b) => rangRole(a.role) - rangRole(b.role) || a.position - b.position);
 
+  const etatParDefaut = (date, nom) => (nom === 'midi' && !estWeekend(date) && foyer.midis_semaine_absents ? 'absent' : 'vide');
+
   // Créneau tel qu'affiché : la ligne enregistrée (avec ses recettes), sinon la valeur par défaut
   function creneau(date, nom) {
     const d = iso(date);
@@ -83,9 +86,94 @@ export default function Menu({ semaine }) {
       const sesPlats = platsDe(ligne.id);
       return { ...ligne, plats: sesPlats, etat: ligne.etat === 'recette' && !sesPlats.length ? 'vide' : ligne.etat };
     }
-    const absentParDefaut = nom === 'midi' && !estWeekend(date) && foyer.midis_semaine_absents;
-    return { date: d, creneau: nom, etat: absentParDefaut ? 'absent' : 'vide', nb_personnes: foyer.nb_personnes_defaut, plats: [] };
+    return { date: d, creneau: nom, etat: etatParDefaut(date, nom), nb_personnes: foyer.nb_personnes_defaut, plats: [] };
   }
+
+  // ---------- Déplacer un repas par cliquer-glisser (souris) ou appui long puis glisser (tactile)
+  const deplacable = (s) => ['recette', 'restes', 'saute'].includes(s.etat);
+  const [glisse, setGlisse] = useState(null); // { source, x, y, cible }
+  const geste = useRef(null);
+  const ignorerClic = useRef(false);
+
+  async function deplacer(src, dst) {
+    if (src.date === dst.date && src.creneau === dst.creneau) return;
+    const contenu = (s) => ({ etat: s.etat, nb_personnes: s.nb_personnes, restes_de: s.restes_de ?? null, cuisine: s.cuisine ?? false });
+    const cle = (s) => ({ foyer_id: foyer.id, date: s.date, creneau: s.creneau });
+    const cibleOccupee = deplacable(dst); // occupée : on échange les deux repas
+    const ligneDst = verifier(await supabase.from('repas').upsert({ ...cle(dst), ...contenu(src) }, { onConflict: 'foyer_id,date,creneau' }).select().single());
+    const ligneSrc = verifier(await supabase.from('repas').upsert({
+      ...cle(src),
+      ...(cibleOccupee ? contenu(dst) : { etat: etatParDefaut(depuisIso(src.date), src.creneau), nb_personnes: foyer.nb_personnes_defaut, restes_de: null, cuisine: false }),
+    }, { onConflict: 'foyer_id,date,creneau' }).select().single());
+    if (src.plats.length) verifier(await supabase.from('repas_recettes').update({ repas_id: ligneDst.id }).in('id', src.plats.map((p) => p.id)));
+    if (cibleOccupee && dst.plats.length) verifier(await supabase.from('repas_recettes').update({ repas_id: ligneSrc.id }).in('id', dst.plats.map((p) => p.id)));
+  }
+
+  function cibleSous(x, y) {
+    const el = document.elementFromPoint(x, y)?.closest('[data-date]');
+    return el ? { date: el.dataset.date, creneau: el.dataset.creneau } : null;
+  }
+
+  function demarrerGlisse(g, x, y) {
+    g.actif = true;
+    navigator.vibrate?.(30);
+    setGlisse({ source: g.slot, x, y, cible: null });
+  }
+
+  function debutGeste(e, slot) {
+    if (!deplacable(slot) || e.button > 0 || e.target.closest('.croix')) return;
+    const g = { slot, x0: e.clientX, y0: e.clientY, souris: e.pointerType === 'mouse', actif: false };
+    if (!g.souris) g.minuteur = setTimeout(() => demarrerGlisse(g, g.x0, g.y0), 400);
+    geste.current = g;
+  }
+
+  useEffect(() => {
+    const bouger = (e) => {
+      const g = geste.current;
+      if (!g) return;
+      const distance = Math.hypot(e.clientX - g.x0, e.clientY - g.y0);
+      if (!g.actif) {
+        if (g.souris && distance > 6) demarrerGlisse(g, e.clientX, e.clientY);
+        else if (!g.souris && distance > 10) { clearTimeout(g.minuteur); geste.current = null; } // c'est un défilement
+        return;
+      }
+      setGlisse((avant) => avant && { ...avant, x: e.clientX, y: e.clientY, cible: cibleSous(e.clientX, e.clientY) });
+      // Défilement automatique près des bords de l'écran
+      if (e.clientY < 70) window.scrollBy(0, -12);
+      else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 12);
+    };
+    const finir = async (e) => {
+      const g = geste.current;
+      geste.current = null;
+      if (!g) return;
+      clearTimeout(g.minuteur);
+      if (!g.actif) return;
+      ignorerClic.current = true;
+      setTimeout(() => { ignorerClic.current = false; }, 50);
+      setGlisse(null);
+      const cible = e.type === 'pointerup' ? cibleSous(e.clientX, e.clientY) : null;
+      if (cible) {
+        try {
+          await deplacer(g.slot, creneau(depuisIso(cible.date), cible.creneau));
+          await charger();
+        } catch (err) {
+          setErreur(err.message);
+        }
+      }
+    };
+    // Empêche la page de défiler pendant qu'on glisse un repas au doigt
+    const bloquerDefilement = (e) => { if (geste.current?.actif) e.preventDefault(); };
+    window.addEventListener('pointermove', bouger);
+    window.addEventListener('pointerup', finir);
+    window.addEventListener('pointercancel', finir);
+    document.addEventListener('touchmove', bloquerDefilement, { passive: false });
+    return () => {
+      window.removeEventListener('pointermove', bouger);
+      window.removeEventListener('pointerup', finir);
+      window.removeEventListener('pointercancel', finir);
+      document.removeEventListener('touchmove', bloquerDefilement);
+    };
+  });
 
   async function ajusterPlat(platId, delta) {
     const p = plats.find((x) => x.id === platId);
@@ -209,7 +297,17 @@ export default function Menu({ semaine }) {
               const source = s.etat === 'restes' ? platParId.get(s.restes_de) : null;
               const horsSaisonRepas = s.plats.some((p) => saisonDe(p.recette_id, jour.getMonth() + 1).hors.length > 0);
               return (
-                <button key={nom} type="button" className={`creneau etat-${s.etat}`} onClick={() => setOuvert({ date: s.date, creneau: nom })}>
+                <div
+                  key={nom}
+                  role="button"
+                  tabIndex={0}
+                  data-date={s.date}
+                  data-creneau={nom}
+                  className={`creneau etat-${s.etat} ${deplacable(s) ? 'deplacable' : ''} ${glisse?.cible?.date === s.date && glisse?.cible?.creneau === nom ? 'cible' : ''} ${glisse?.source.date === s.date && glisse?.source.creneau === nom ? 'en-deplacement' : ''}`}
+                  onPointerDown={(e) => debutGeste(e, s)}
+                  onClick={() => { if (!ignorerClic.current) setOuvert({ date: s.date, creneau: nom }); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') setOuvert({ date: s.date, creneau: nom }); }}
+                >
                   <span className="creneau-nom">{nom}</span>
                   <span className="creneau-contenu">
                     {s.etat === 'recette' && s.plats.map((p) => (
@@ -217,9 +315,17 @@ export default function Menu({ semaine }) {
                         {p.role !== 'plat' && <span className="role">{libelleRole(p.role)} · </span>}
                         {recetteParId.get(p.recette_id)?.titre}
                         {p.role === 'enfants' && <span className="discret"> ({p.nb_personnes})</span>}
+                        <button type="button" className="croix" aria-label={`Retirer ${recetteParId.get(p.recette_id)?.titre ?? 'la recette'}`}
+                          onClick={(e) => { e.stopPropagation(); agir(retirerPlat)(s, p); }}>✕</button>
                       </span>
                     ))}
-                    {s.etat === 'restes' && `Restes${source ? ` : ${recetteParId.get(source.recette_id)?.titre ?? ''}` : ''}`}
+                    {s.etat === 'restes' && (
+                      <span className="ligne-plat">
+                        Restes{source ? ` : ${recetteParId.get(source.recette_id)?.titre ?? ''}` : ''}
+                        <button type="button" className="croix" aria-label="Retirer les restes"
+                          onClick={(e) => { e.stopPropagation(); agir(enregistrerRepas)(s, { etat: 'vide' }); }}>✕</button>
+                      </span>
+                    )}
                     {s.etat !== 'recette' && s.etat !== 'restes' && ETATS[s.etat].libelle}
                   </span>
                   {horsSaisonRepas && <span className="pastille hors">hors saison</span>}
@@ -228,12 +334,22 @@ export default function Menu({ semaine }) {
                   )}
                   {s.etat === 'restes' && <span className="pastille">{s.nb_personnes} p.</span>}
                   {s.cuisine && <span className="pastille ok">✓</span>}
-                </button>
+                </div>
               );
             })}
           </section>
         ))}
       </div>
+
+      <p className="discret centre astuce">Astuce : pour déplacer un repas, fais-le glisser (au doigt, appui long puis glisser).</p>
+
+      {glisse && (
+        <div className="fantome" style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
+          {glisse.source.plats.length
+            ? glisse.source.plats.map((p) => recetteParId.get(p.recette_id)?.titre).join(' + ')
+            : ETATS[glisse.source.etat].libelle}
+        </div>
+      )}
 
       <div className="actions">
         <button type="button" className="principal" onClick={() => aller(`courses?semaine=${debutIso}`)} disabled={!nbPlanifies}>

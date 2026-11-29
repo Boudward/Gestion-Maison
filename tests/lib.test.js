@@ -139,3 +139,18 @@ test('saisonnalité', async () => {
   assert.equal(libelleSaison([3, 5]), 'mars, mai');
   assert.equal(libelleSaison(null), "toute l'année");
 });
+
+test('formes conservées', async () => {
+  const { estFormeConservee, produitsSaisonniersDe } = await import('../src/lib/saisons.js');
+  for (const t of ['400 g de chair de tomate', '1 boîte de tomates pelées', '200 g de petits pois surgelés', '50 g de tomates séchées', '1 c. à s. de concentré de tomate', '20 cl de coulis de tomate', '300 g de pulpe de tomates']) {
+    assert.equal(estFormeConservee(t), true, t);
+  }
+  for (const t of ['4 tomates', '2 courgettes', '1 poireau', '500 g de tomates cerises', 'sel']) {
+    assert.equal(estFormeConservee(t), false, t);
+  }
+  assert.deepEqual(produitsSaisonniersDe([
+    { ingredient_id: 'tomate', texte_original: '400 g de chair de tomate' },
+    { ingredient_id: 'courgette', texte_original: '2 courgettes' },
+    { ingredient_id: null, texte_original: 'basilic' },
+  ]), ['courgette']);
+});

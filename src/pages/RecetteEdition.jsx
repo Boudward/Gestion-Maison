@@ -7,7 +7,7 @@ import { lignesIngredients } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
-import { aUneSaison, horsSaison, libelleSaison } from '../lib/saisons.js';
+import { aUneSaison, estDeSaison, estFormeConservee, horsSaison, libelleSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 
 export default function RecetteEdition({ id }) {
   const { foyer, ingredients, categories } = useFoyer();
@@ -54,10 +54,14 @@ export default function RecetteEdition({ id }) {
 
   // Mois où tous les produits saisonniers de la recette sont de saison
   const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
-  const ids = lignes.map((l) => l.ingredient_id).filter(Boolean);
+  const ids = produitsSaisonniersDe(lignes);
   const saisonniere = ids.some((i) => aUneSaison(produitsParId.get(i)));
   const moisOk = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((m) => horsSaison(ids, produitsParId, m).length === 0);
-  const horsMaintenant = horsSaison(ids, produitsParId, new Date().getMonth() + 1);
+  const moisCourant = new Date().getMonth() + 1;
+  const horsMaintenant = horsSaison(ids, produitsParId, moisCourant);
+  // Ligne à mettre en surbrillance : produit frais hors saison ce mois-ci
+  const ligneHorsSaison = (l) => l.ingredient_id && !estFormeConservee(l.texte_original)
+    && !estDeSaison(produitsParId.get(l.ingredient_id), moisCourant);
 
   function ajouterLigne(e) {
     e.preventDefault();
@@ -149,8 +153,11 @@ export default function RecetteEdition({ id }) {
         {aRelier > 0 && <p className="info">{aRelier} ingrédient{aRelier > 1 ? 's' : ''} à relier à un produit du catalogue pour bien tomber dans le bon rayon.</p>}
         <ul className="lignes-ingredients">
           {lignes.map((l, i) => (
-            <li key={i} className={l.ingredient_id ? '' : 'a-relier'}>
-              <p className="discret">{l.texte_original}</p>
+            <li key={i} className={`${l.ingredient_id ? '' : 'a-relier'} ${ligneHorsSaison(l) ? 'ligne-hors-saison' : ''}`}>
+              <p className="discret">
+                {l.texte_original}
+                {ligneHorsSaison(l) && <span className="saison hors"> · hors saison ({libelleSaison(produitsParId.get(l.ingredient_id).saison)})</span>}
+              </p>
               <div className="ligne">
                 <input className="qte" type="number" min="0" step="any" aria-label="Quantité" value={l.quantite ?? ''} onChange={(e) => majLigne(i, { quantite: e.target.value })} />
                 <select className="unite" aria-label="Unité" value={l.unite ?? ''} onChange={(e) => majLigne(i, { unite: e.target.value || null })}>
