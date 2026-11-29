@@ -21,7 +21,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.2.0"
+   git commit -m "v1.2.1"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main
@@ -73,7 +73,7 @@ npm test                     # tests du calcul de la liste
 
 ## Versions
 
-À chaque modification : mettre à jour `version` dans `package.json` et la constante `CACHE` de `public/sw.js`, puis ajouter une entrée dans `CHANGELOG.md`. Les règles de numérotation sont en tête du CHANGELOG.
+À chaque modification : mettre à jour `version` dans `package.json` et la constante `CACHE` de `public/sw.js`, puis ajouter une entrée dans `CHANGELOG.md`. Si la fonction `import-recette` change, mettre aussi à jour la version écrite en tête de `supabase/functions/import-recette/index.ts` : c'est le moyen de vérifier dans Supabase quelle version est déployée. Les règles de numérotation sont en tête du CHANGELOG.
 
 Une évolution de la base de données s'ajoute dans un **nouveau** fichier de `supabase/migrations/`, à exécuter dans le SQL Editor. Ne jamais modifier un fichier déjà exécuté.
 

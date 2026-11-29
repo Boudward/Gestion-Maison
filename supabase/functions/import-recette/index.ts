@@ -1,4 +1,4 @@
-// Fonction Supabase "import-recette" (V1.0.0)
+// Fonction Supabase "import-recette" – version 1.2.0 (dernière modification de cette fonction)
 // Reçoit { url } et renvoie la recette trouvée dans la page :
 // { titre, image_url, portions, temps_total, ingredients: string[], etapes: string[], url_source }
 // Avec { url, mode: "produit" } (page produit d'une enseigne), renvoie :

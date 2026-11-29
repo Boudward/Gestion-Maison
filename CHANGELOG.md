@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.2.1] – 2026-11-29
+
+- Correction : l'en-tête de la fonction `import-recette` indiquait encore « V1.0.0 ». Elle affiche maintenant 1.2.0, la version de sa dernière modification. Le code de la fonction ne change pas : inutile de la redéployer.
+- Guide : la version écrite en tête de la fonction est désormais mise à jour à chaque modification.
+
 ## [1.2.0] – 2026-11-29
 
 - **Ordre des rayons** : une croix retire d'un magasin un rayon qu'il n'a pas (ex. surgelés chez Grand Frais). Les rayons retirés restent disponibles en un geste (« ＋ Surgelés ») et leurs produits s'affichent en fin de liste. Un nouveau magasin reçoit tous les rayons.
