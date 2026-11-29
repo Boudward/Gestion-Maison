@@ -4,9 +4,11 @@ import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
 import { creerRecette, importerDepuisUrl } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
+import { aUneSaison, horsSaison } from '../lib/saisons.js';
 
 const FILTRES = [
   { id: 'toutes', libelle: 'Toutes' },
+  { id: 'saison', libelle: '🌿 De saison' },
   { id: 'favoris', libelle: '♥ Favoris' },
   { id: 'notees', libelle: '★ 4 et plus' },
   { id: 'oubliees', libelle: 'Pas faites depuis 1 mois' },
@@ -15,6 +17,7 @@ const FILTRES = [
 export default function Recettes() {
   const { foyer, ingredients } = useFoyer();
   const [recettes, setRecettes] = useState([]);
+  const [compositions, setCompositions] = useState(new Map());
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState('toutes');
   const [url, setUrl] = useState('');
@@ -23,6 +26,12 @@ export default function Recettes() {
   useEffect(() => {
     supabase.from('recettes').select('*').eq('foyer_id', foyer.id).order('titre')
       .then((r) => setRecettes(verifier(r)));
+    supabase.from('recette_ingredients').select('recette_id, ingredient_id').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null)
+      .then((r) => {
+        const m = new Map();
+        for (const l of verifier(r)) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), l.ingredient_id]);
+        setCompositions(m);
+      });
   }, [foyer.id]);
 
   async function importer(e) {
@@ -45,9 +54,16 @@ export default function Recettes() {
     aller(`recette/${cree.id}`);
   }
 
+  const moisCourant = new Date().getMonth() + 1;
+  const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
+  const saison = (r) => {
+    const ids = compositions.get(r.id) ?? [];
+    return { hors: horsSaison(ids, produitsParId, moisCourant), saisonniere: ids.some((id) => aUneSaison(produitsParId.get(id))) };
+  };
   const ilYAUnMois = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
   const visibles = recettes
     .filter((r) => r.titre.toLowerCase().includes(recherche.toLowerCase()))
+    .filter((r) => filtre !== 'saison' || saison(r).hors.length === 0)
     .filter((r) => filtre !== 'favoris' || r.favori)
     .filter((r) => filtre !== 'notees' || (r.note ?? 0) >= 4)
     .filter((r) => filtre !== 'oubliees' || (r.nb_realisations > 0 && r.derniere_realisation < ilYAUnMois));
@@ -88,6 +104,8 @@ export default function Recettes() {
               <span className="meta">
                 <Etoiles note={r.note} taille="0.8rem" />
                 {r.nb_realisations > 0 && <span className="discret"> · faite {r.nb_realisations}×</span>}
+                {saison(r).hors.length > 0 && <span className="saison hors" style={{ display: 'block' }}>Hors saison : {saison(r).hors.join(', ')}</span>}
+                {saison(r).hors.length === 0 && saison(r).saisonniere && <span className="saison" style={{ display: 'block' }}>🌿 De saison</span>}
               </span>
             </a>
           </li>

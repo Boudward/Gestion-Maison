@@ -7,6 +7,7 @@ import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import Feuille from '../components/Feuille.jsx';
 import Etoiles from '../components/Etoiles.jsx';
 import ImportJow from '../components/ImportJow.jsx';
+import { aUneSaison, horsSaison } from '../lib/saisons.js';
 
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
@@ -18,26 +19,31 @@ const ETATS = {
 };
 
 export default function Menu({ semaine }) {
-  const { foyer } = useFoyer();
+  const { foyer, ingredients } = useFoyer();
   const debut = semaine ? lundi(depuisIso(semaine)) : semaineParDefaut();
   const debutIso = iso(debut);
   const jours = useMemo(() => joursDeLaSemaine(debut), [debutIso]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [repas, setRepas] = useState([]);
   const [recettes, setRecettes] = useState([]);
+  const [compositions, setCompositions] = useState(new Map()); // recette -> produits
   const [ouvert, setOuvert] = useState(null); // { date, creneau }
   const [erreur, setErreur] = useState(null);
   const [info, setInfo] = useState(null);
 
   const charger = useCallback(async () => {
-    const [r, rec] = await Promise.all([
+    const [r, rec, compo] = await Promise.all([
       supabase.from('repas').select('*').eq('foyer_id', foyer.id)
         .gte('date', debutIso).lte('date', iso(ajouterJours(debut, 6))),
       supabase.from('recettes').select('id, titre, image_url, portions, note, favori, nb_realisations, derniere_realisation')
         .eq('foyer_id', foyer.id),
+      supabase.from('recette_ingredients').select('recette_id, ingredient_id').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
     setRepas(r);
     setRecettes(rec);
+    const m = new Map();
+    for (const l of compo) m.set(l.recette_id, [...(m.get(l.recette_id) ?? []), l.ingredient_id]);
+    setCompositions(m);
   }, [foyer.id, debutIso]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -45,6 +51,15 @@ export default function Menu({ semaine }) {
   }, [charger]);
 
   const recetteParId = useMemo(() => new Map(recettes.map((r) => [r.id, r])), [recettes]);
+  const produitsParId = useMemo(() => new Map(ingredients.map((i) => [i.id, i])), [ingredients]);
+  // Saisonnalité d'une recette pour un mois : produits hors saison, et si elle contient des produits de saison
+  const saisonDe = useCallback((recetteId, mois) => {
+    const ids = compositions.get(recetteId) ?? [];
+    return {
+      hors: horsSaison(ids, produitsParId, mois),
+      saisonniere: ids.some((id) => aUneSaison(produitsParId.get(id))),
+    };
+  }, [compositions, produitsParId]);
 
   // Créneau tel qu'affiché : la ligne enregistrée, sinon la valeur par défaut
   function creneau(date, nom) {
@@ -141,6 +156,7 @@ export default function Menu({ semaine }) {
                   <span className="creneau-contenu">
                     {s.etat === 'recette' && rec ? rec.titre : s.etat === 'restes' ? `Restes${rec ? ` : ${rec.titre}` : ''}` : ETATS[s.etat].libelle}
                   </span>
+                  {s.etat === 'recette' && rec && saisonDe(rec.id, jour.getMonth() + 1).hors.length > 0 && <span className="pastille hors">hors saison</span>}
                   {(s.etat === 'recette' || s.etat === 'restes') && <span className="pastille">{s.nb_personnes} p.</span>}
                   {s.cuisine && <span className="pastille ok">✓</span>}
                 </button>
@@ -163,6 +179,7 @@ export default function Menu({ semaine }) {
           recettes={recettes}
           recetteParId={recetteParId}
           repasSemaine={repas}
+          saisonDe={saisonDe}
           onEnregistrer={async (changements) => {
             try {
               await enregistrer(slotOuvert, changements);
@@ -189,16 +206,20 @@ export default function Menu({ semaine }) {
   );
 }
 
-function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, onEnregistrer, onCuisine, onFermer, onInfo }) {
+function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, saisonDe, onEnregistrer, onCuisine, onFermer, onInfo }) {
   const [vue, setVue] = useState(slot.etat === 'vide' ? 'choisir' : 'resume');
   const [recherche, setRecherche] = useState('');
   const rec = slot.recette_id ? recetteParId.get(slot.recette_id) : null;
   const date = depuisIso(slot.date);
   const titre = `${nomJour(date)} ${libelleCourt(date)} · ${slot.creneau}`;
 
+  const mois = date.getMonth() + 1;
+  // Recettes de saison d'abord, puis favoris, puis les mieux notées
   const liste = recettes
     .filter((r) => r.titre.toLowerCase().includes(recherche.toLowerCase()))
-    .sort((a, b) => Number(b.favori) - Number(a.favori) || (b.note ?? 0) - (a.note ?? 0) || a.titre.localeCompare(b.titre, 'fr'));
+    .map((r) => ({ ...r, ...saisonDe(r.id, mois) }))
+    .sort((a, b) => Number(a.hors.length > 0) - Number(b.hors.length > 0) || Number(b.favori) - Number(a.favori)
+      || (b.note ?? 0) - (a.note ?? 0) || a.titre.localeCompare(b.titre, 'fr'));
 
   // Repas cuisinés plus tôt dans la semaine, qui peuvent donner des restes
   const rang = (r) => `${r.date}-${r.creneau === 'midi' ? 0 : 1}`;
@@ -256,7 +277,14 @@ function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, onEnregist
               <li key={r.id}>
                 <button type="button" onClick={() => choisir({ etat: 'recette', recette_id: r.id, cuisine: false })}>
                   {r.image_url ? <img src={r.image_url} alt="" /> : <span className="vignette" />}
-                  <span className="grandit">{r.favori ? '♥ ' : ''}{r.titre}</span>
+                  <span className="grandit">
+                    {r.favori ? '♥ ' : ''}{r.titre}
+                    {(r.hors.length > 0 || r.saisonniere) && (
+                      <span className={r.hors.length ? 'saison hors' : 'saison'} style={{ display: 'block' }}>
+                        {r.hors.length ? `Hors saison : ${r.hors.join(', ')}` : '🌿 De saison'}
+                      </span>
+                    )}
+                  </span>
                   <Etoiles note={r.note} taille="0.8rem" />
                 </button>
               </li>

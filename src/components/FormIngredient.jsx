@@ -4,6 +4,7 @@ import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { lireProduitEnLigne } from '../recettes.js';
 import { ficheProduit } from '../lib/produits.js';
+import { MOIS_COURTS, libelleSaison } from '../lib/saisons.js';
 
 const UNITES_BASE = [
   { id: 'g', libelle: 'au poids (g)' },
@@ -23,6 +24,7 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
     alias: (ingredient?.alias ?? []).join(', '),
     essentiel: ingredient?.essentiel ?? false,
     perissable: ingredient?.perissable ?? false,
+    saison: ingredient?.saison ?? [],
   }));
   const [erreur, setErreur] = useState(null);
   const [lien, setLien] = useState('');
@@ -66,6 +68,7 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       alias: v.alias.split(',').map((a) => a.trim()).filter(Boolean),
       essentiel: v.essentiel,
       perissable: v.perissable,
+      saison: v.saison.length && v.saison.length < 12 ? [...v.saison].sort((a, b) => a - b) : null,
     };
     try {
       const res = ingredient
@@ -112,6 +115,18 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       {v.unite_base !== 'ml' && (
         <label>Poids d'une pièce (g, facultatif)<input type="number" min="0" step="any" value={v.poids_piece} onChange={maj('poids_piece')} placeholder="ex. 100 pour un oignon" /></label>
       )}
+      <fieldset className="pile">
+        <legend>Saison : {libelleSaison(v.saison)}</legend>
+        <div className="mois-saison">
+          {MOIS_COURTS.map((m, i) => (
+            <button key={m} type="button" className={v.saison.includes(i + 1) ? 'puce active' : 'puce'}
+              onClick={() => setV({ ...v, saison: v.saison.includes(i + 1) ? v.saison.filter((x) => x !== i + 1) : [...v.saison, i + 1] })}>
+              {m}
+            </button>
+          ))}
+        </div>
+        <p className="discret">Aucun mois sélectionné = disponible toute l'année.</p>
+      </fieldset>
       <label>Autres noms (séparés par des virgules)<input value={v.alias} onChange={maj('alias')} placeholder="ex. oignon jaune, oignon rouge" /></label>
       <label className="case"><input type="checkbox" checked={v.essentiel} onChange={maj('essentiel')} /> Essentiel récurrent (proposé à chaque liste)</label>
       <label className="case"><input type="checkbox" checked={v.perissable} onChange={maj('perissable')} /> Frais périssable (ne sera pas suivi en stock)</label>

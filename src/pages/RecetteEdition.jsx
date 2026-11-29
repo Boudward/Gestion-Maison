@@ -7,6 +7,7 @@ import { lignesIngredients } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
+import { aUneSaison, horsSaison, libelleSaison } from '../lib/saisons.js';
 
 export default function RecetteEdition({ id }) {
   const { foyer, ingredients, categories } = useFoyer();
@@ -50,6 +51,13 @@ export default function RecetteEdition({ id }) {
     setModifie(true);
   };
   const aRelier = lignes.filter((l) => !l.ingredient_id).length;
+
+  // Mois où tous les produits saisonniers de la recette sont de saison
+  const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
+  const ids = lignes.map((l) => l.ingredient_id).filter(Boolean);
+  const saisonniere = ids.some((i) => aUneSaison(produitsParId.get(i)));
+  const moisOk = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((m) => horsSaison(ids, produitsParId, m).length === 0);
+  const horsMaintenant = horsSaison(ids, produitsParId, new Date().getMonth() + 1);
 
   function ajouterLigne(e) {
     e.preventDefault();
@@ -118,6 +126,13 @@ export default function RecetteEdition({ id }) {
         <Etoiles note={recette.note} onChange={(n) => basculer('note', n)} taille="1.6rem" />
         {recette.nb_realisations > 0 && <span className="discret">Faite {recette.nb_realisations}× · dernière fois le {new Date(recette.derniere_realisation).toLocaleDateString('fr-FR')}</span>}
       </div>
+
+      {saisonniere && (
+        <p className={horsMaintenant.length ? 'saison hors' : 'saison'}>
+          🌿 De saison : {moisOk.length ? libelleSaison(moisOk) : 'jamais tous ensemble'}
+          {horsMaintenant.length > 0 && <> · hors saison ce mois-ci : {horsMaintenant.join(', ')}</>}
+        </p>
+      )}
 
       <section className="carte pile">
         <label>Titre<input {...champ('titre')} /></label>

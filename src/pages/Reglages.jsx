@@ -3,6 +3,7 @@ import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
+import { aUneSaison, estDeSaison, libelleSaison } from '../lib/saisons.js';
 
 /* global __APP_VERSION__ */
 
@@ -186,7 +187,10 @@ function Catalogue() {
             <button type="button" className={`etoile-ess ${i.essentiel ? 'oui' : ''}`} onClick={() => basculerEssentiel(i)} aria-label={`Essentiel : ${i.nom}`}>{i.essentiel ? '★' : '☆'}</button>
             <button type="button" className="grandit ligne-catalogue" onClick={() => setEdition(i)}>
               <span>{i.nom}</span>
-              <span className="discret">{categories.find((c) => c.id === i.categorie_id)?.nom ?? '—'} · {i.format_libelle ?? 'vrac'}</span>
+              <span className="discret">
+                {categories.find((c) => c.id === i.categorie_id)?.nom ?? '—'} · {i.format_libelle ?? 'vrac'}
+                {aUneSaison(i) && <> · {estDeSaison(i, new Date().getMonth() + 1) ? '🌿' : '⏸'} {libelleSaison(i.saison)}</>}
+              </span>
             </button>
           </li>
         ))}

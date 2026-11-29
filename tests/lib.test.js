@@ -119,3 +119,19 @@ test('fiche produit depuis une page d\'enseigne', async () => {
   assert.equal(ficheProduit({ nom: 'Lait demi-écrémé 1L' }, cats).categorie_id, 'c1');
   assert.equal(ficheProduit({ nom: 'Lait demi-écrémé 1L' }, cats).format_libelle, '1 L');
 });
+
+test('saisonnalité', async () => {
+  const { estDeSaison, horsSaison, libelleSaison } = await import('../src/lib/saisons.js');
+  const tomate = { id: 't', nom: 'tomate', saison: [6, 7, 8, 9, 10] };
+  const poireau = { id: 'p', nom: 'poireau', saison: [9, 10, 11, 12, 1, 2, 3, 4] };
+  const farine = { id: 'f', nom: 'farine', saison: null };
+  const parId = new Map([tomate, poireau, farine].map((p) => [p.id, p]));
+  assert.equal(estDeSaison(tomate, 12), false);
+  assert.equal(estDeSaison(farine, 12), true);
+  assert.deepEqual(horsSaison(['t', 'p', 'f', 't'], parId, 12), ['tomate']);
+  assert.deepEqual(horsSaison(['t', 'p'], parId, 9), []);
+  assert.equal(libelleSaison(tomate.saison), 'juin à oct.');
+  assert.equal(libelleSaison(poireau.saison), 'sept. à avr.');
+  assert.equal(libelleSaison([3, 5]), 'mars, mai');
+  assert.equal(libelleSaison(null), "toute l'année");
+});

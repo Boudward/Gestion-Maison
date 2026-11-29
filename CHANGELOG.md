@@ -8,6 +8,16 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.3.0] – 2026-11-29
+
+- **Saisonnalité des produits** : chaque produit peut avoir ses mois de saison (12 cases à cocher dans sa fiche ; aucune = toute l'année). Le calendrier des fruits et légumes du catalogue de départ est prérempli (tomate, courgette, poireau, chou-fleur, pomme…). Le catalogue affiche la saison de chaque produit.
+- **Saisonnalité des recettes**, calculée à partir de leurs produits, sans saisie :
+  - dans le choix d'une recette pour un repas, les recettes de saison passent en premier, avec « 🌿 De saison » ou « Hors saison : tomate » selon le mois du repas ;
+  - un repas hors saison porte un badge dans le menu ;
+  - filtre « 🌿 De saison » dans Recettes ;
+  - la page d'une recette indique ses mois de saison.
+- **Base de données : exécuter `20261129000000_v1_3_0_saisonnalite.sql` dans Supabase.**
+
 ## [1.2.1] – 2026-11-29
 
 - Correction : l'en-tête de la fonction `import-recette` indiquait encore « V1.0.0 ». Elle affiche maintenant 1.2.0, la version de sa dernière modification. Le code de la fonction ne change pas : inutile de la redéployer.
