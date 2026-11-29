@@ -1,0 +1,92 @@
+// Tests de la logique de calcul : npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { analyserLigne, rapprocher, normaliser } from '../src/lib/analyse.js';
+import { versBase, quantiteAchat } from '../src/lib/quantites.js';
+import { calculerArticles } from '../src/lib/courses.js';
+
+const catalogue = [
+  { id: 'farine', nom: 'farine', alias: [], unite_base: 'g', format_qte: 1000, format_libelle: 'paquet de 1 kg', categorie_id: 'epicerie' },
+  { id: 'oignon', nom: 'oignon', alias: ['oignon jaune'], unite_base: 'piece', poids_piece: 100, categorie_id: 'fl' },
+  { id: 'huile', nom: 'huile', alias: [], unite_base: 'ml', format_qte: 1000, format_libelle: 'bouteille de 1 L' },
+  { id: 'olive', nom: "huile d'olive", alias: [], unite_base: 'ml', format_qte: 1000, format_libelle: 'bouteille de 1 L' },
+  { id: 'creme', nom: 'crème liquide', alias: [], unite_base: 'ml', format_qte: 200, format_libelle: 'brique de 20 cl' },
+  { id: 'oeuf', nom: 'œuf', alias: ['oeuf'], unite_base: 'piece', format_qte: 6, format_libelle: 'boîte de 6' },
+  { id: 'tomate', nom: 'tomate', alias: [], unite_base: 'g', poids_piece: 120 },
+  { id: 'ail', nom: 'ail', alias: ["gousse d'ail"], unite_base: 'piece', poids_piece: 5 },
+  { id: 'sel', nom: 'sel', alias: [], unite_base: 'g', format_qte: 1000, format_libelle: 'paquet de 1 kg', essentiel: true },
+];
+
+test('analyse des lignes', () => {
+  assert.deepEqual(analyserLigne('200 g de farine'), { quantite: 200, unite: 'g', nom: 'farine' });
+  assert.deepEqual(analyserLigne('2 oignons jaunes'), { quantite: 2, unite: null, nom: 'oignons jaunes' });
+  assert.deepEqual(analyserLigne("1 c. à s. d'huile d'olive"), { quantite: 1, unite: 'cs', nom: "huile d'olive" });
+  assert.deepEqual(analyserLigne('Crème liquide 20 cl'), { quantite: 20, unite: 'cl', nom: 'Crème liquide' });
+  assert.deepEqual(analyserLigne('Farine (150 g)'), { quantite: 150, unite: 'g', nom: 'Farine' });
+  assert.deepEqual(analyserLigne('1/2 citron'), { quantite: 0.5, unite: null, nom: 'citron' });
+  assert.deepEqual(analyserLigne('1,5 kg de pommes de terre'), { quantite: 1.5, unite: 'kg', nom: 'pommes de terre' });
+  assert.deepEqual(analyserLigne('1 pincée de sel'), { quantite: 1, unite: 'pincee', nom: 'sel' });
+  assert.deepEqual(analyserLigne('Sel, poivre'), { quantite: null, unite: null, nom: 'Sel, poivre' });
+  assert.deepEqual(analyserLigne('Oeufs x3'), { quantite: 3, unite: null, nom: 'Oeufs' });
+  assert.deepEqual(analyserLigne('2 gousses d’ail'), { quantite: 2, unite: 'gousse', nom: 'ail' });
+});
+
+test('rapprochement avec le catalogue', () => {
+  assert.equal(normaliser('Œufs frais'), 'oeuf frai');
+  assert.equal(rapprocher("huile d'olive vierge", catalogue).id, 'olive');
+  assert.equal(rapprocher('huile de tournesol', catalogue).id, 'huile');
+  assert.equal(rapprocher('Oignons jaunes', catalogue).id, 'oignon');
+  assert.equal(rapprocher('3 œufs', catalogue).id, 'oeuf');
+  assert.equal(rapprocher('tomates', catalogue).id, 'tomate');
+  assert.equal(rapprocher('chocolat', catalogue), null);
+});
+
+test('conversions', () => {
+  const [farine, oignon, , olive, creme] = catalogue;
+  assert.equal(versBase(1.5, 'kg', farine), 1500);
+  assert.equal(versBase(2, 'cs', olive), 30);
+  assert.equal(versBase(20, 'cl', creme), 200);
+  assert.equal(versBase(300, 'g', oignon), 3);
+  assert.equal(versBase(1, 'pincee', farine), null);
+  assert.equal(quantiteAchat(1200, farine), '2 × paquet de 1 kg');
+  assert.equal(quantiteAchat(250, farine), '1 paquet de 1 kg');
+  assert.equal(quantiteAchat(2.5, oignon), '3');
+  assert.equal(quantiteAchat(443, catalogue[6]), '450 g (≈ 4 pièces)');
+});
+
+test('liste de courses de la semaine', () => {
+  const ingredients = new Map(catalogue.map((i) => [i.id, i]));
+  const recettes = new Map([
+    ['quiche', { titre: 'Quiche', portions: 4, ingredients: [
+      { ingredient_id: 'farine', quantite: 200, unite: 'g', texte_original: '200 g de farine' },
+      { ingredient_id: 'oeuf', quantite: 3, unite: null, texte_original: '3 œufs' },
+      { ingredient_id: 'creme', quantite: 20, unite: 'cl', texte_original: '20 cl de crème' },
+      { ingredient_id: null, quantite: 1, unite: null, texte_original: '1 bouquet garni' },
+    ] }],
+    ['crepes', { titre: 'Crêpes', portions: 2, ingredients: [
+      { ingredient_id: 'farine', quantite: 125, unite: 'g', texte_original: '125 g de farine' },
+      { ingredient_id: 'oeuf', quantite: 2, unite: null, texte_original: '2 œufs' },
+      { ingredient_id: 'sel', quantite: 1, unite: 'pincee', texte_original: '1 pincée de sel' },
+    ] }],
+  ]);
+  const repas = [
+    { etat: 'recette', recette_id: 'quiche', nb_personnes: 4 },
+    { etat: 'recette', recette_id: 'crepes', nb_personnes: 4 },
+    { etat: 'restes', recette_id: null, nb_personnes: 4 },
+    { etat: 'saute', recette_id: 'quiche', nb_personnes: 4 },
+  ];
+  const articles = calculerArticles({ repas, recettes, ingredients, essentiels: [catalogue[8]], idAutres: 'autres' });
+  const par = Object.fromEntries(articles.map((a) => [a.libelle, a]));
+  // farine : 200 + 250 = 450 g -> 1 paquet ; œufs : 3 + 4 = 7 -> 2 boîtes ; crème : 200 ml -> 1 brique
+  assert.equal(par.farine.quantite_texte, '1 paquet de 1 kg');
+  assert.equal(par.farine.detail, 'Quiche, Crêpes');
+  assert.equal(par['œuf'].quantite_texte, '2 × boîte de 6');
+  assert.equal(par['crème liquide'].quantite_texte, '1 brique de 20 cl');
+  assert.equal(par.sel.quantite_texte, '1 paquet de 1 kg + 2 pincée');
+  assert.equal(par.sel.source, 'menu'); // déjà dans une recette : pas de doublon « essentiel »
+  const libre = articles.find((a) => a.ingredient_id === null);
+  assert.equal(libre.libelle, 'bouquet garni');
+  assert.equal(libre.quantite_texte, '1');
+  assert.equal(libre.categorie_id, 'autres');
+  assert.equal(articles.length, 5);
+});

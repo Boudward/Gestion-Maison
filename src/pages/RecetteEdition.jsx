@@ -1,0 +1,191 @@
+import { useEffect, useMemo, useState } from 'react';
+import { supabase, verifier } from '../supabase.js';
+import { useFoyer } from '../foyer.jsx';
+import { aller } from '../routeur.js';
+import { LIBELLES_UNITES, analyserLigne } from '../lib/analyse.js';
+import { lignesIngredients } from '../recettes.js';
+import Etoiles from '../components/Etoiles.jsx';
+import Feuille from '../components/Feuille.jsx';
+import FormIngredient from '../components/FormIngredient.jsx';
+
+export default function RecetteEdition({ id }) {
+  const { foyer, ingredients, categories } = useFoyer();
+  const [recette, setRecette] = useState(null);
+  const [lignes, setLignes] = useState([]);
+  const [nouvelleLigne, setNouvelleLigne] = useState('');
+  const [etapesTexte, setEtapesTexte] = useState('');
+  const [creation, setCreation] = useState(null); // index de la ligne qui attend un nouvel ingrédient
+  const [etat, setEtat] = useState(null);
+  const [modifie, setModifie] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('recettes').select('*').eq('id', id).single(),
+      supabase.from('recette_ingredients').select('*').eq('recette_id', id).order('position'),
+    ]).then(([r, l]) => {
+      const rec = verifier(r);
+      setRecette(rec);
+      setEtapesTexte((rec.etapes ?? []).join('\n\n'));
+      setLignes(verifier(l));
+    }).catch((e) => setEtat({ erreur: e.message }));
+  }, [id]);
+
+  const parRayon = useMemo(() => categories.map((c) => ({
+    ...c,
+    items: ingredients.filter((i) => i.categorie_id === c.id),
+  })).filter((c) => c.items.length), [categories, ingredients]);
+
+  if (etat?.erreur && !recette) return <p className="erreur">{etat.erreur}</p>;
+  if (!recette) return <p>Chargement…</p>;
+
+  const champ = (cle) => ({
+    value: recette[cle] ?? '',
+    onChange: (e) => {
+      setRecette({ ...recette, [cle]: e.target.value });
+      setModifie(true);
+    },
+  });
+  const majLigne = (i, changements) => {
+    setLignes(lignes.map((l, j) => (j === i ? { ...l, ...changements } : l)));
+    setModifie(true);
+  };
+  const aRelier = lignes.filter((l) => !l.ingredient_id).length;
+
+  function ajouterLigne(e) {
+    e.preventDefault();
+    if (!nouvelleLigne.trim()) return;
+    const [l] = lignesIngredients([nouvelleLigne.trim()], ingredients);
+    setLignes([...lignes, { ...l, position: lignes.length }]);
+    setNouvelleLigne('');
+    setModifie(true);
+  }
+
+  async function enregistrer() {
+    setEtat({ enCours: true });
+    try {
+      verifier(await supabase.from('recettes').update({
+        titre: recette.titre,
+        url_source: recette.url_source || null,
+        image_url: recette.image_url || null,
+        portions: Number(recette.portions) || 1,
+        temps_total: recette.temps_total ? Number(recette.temps_total) : null,
+        etapes: etapesTexte.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean),
+        note: recette.note,
+        favori: recette.favori,
+      }).eq('id', id));
+      verifier(await supabase.from('recette_ingredients').delete().eq('recette_id', id));
+      if (lignes.length) {
+        verifier(await supabase.from('recette_ingredients').insert(lignes.map((l, position) => ({
+          foyer_id: foyer.id,
+          recette_id: id,
+          ingredient_id: l.ingredient_id || null,
+          quantite: l.quantite === '' || l.quantite == null ? null : Number(l.quantite),
+          unite: l.unite || null,
+          texte_original: l.texte_original,
+          position,
+        }))));
+      }
+      setModifie(false);
+      setEtat({ ok: 'Recette enregistrée' });
+    } catch (e) {
+      setEtat({ erreur: e.message });
+    }
+  }
+
+  async function supprimer() {
+    if (!window.confirm(`Supprimer « ${recette.titre} » ? Elle sera retirée des menus.`)) return;
+    verifier(await supabase.from('recettes').delete().eq('id', id));
+    aller('recettes');
+  }
+
+  async function basculer(cle, valeur) {
+    setRecette({ ...recette, [cle]: valeur });
+    verifier(await supabase.from('recettes').update({ [cle]: valeur }).eq('id', id));
+  }
+
+  return (
+    <>
+      <header className="entete">
+        <a href="#/recettes" className="bouton discret" aria-label="Retour aux recettes">‹</a>
+        <h1 className="grandit">{recette.titre}</h1>
+        <button type="button" className="discret coeur" onClick={() => basculer('favori', !recette.favori)} aria-label="Favori">
+          {recette.favori ? '♥' : '♡'}
+        </button>
+      </header>
+
+      {recette.image_url && <img className="photo" src={recette.image_url} alt="" />}
+      <div className="ligne">
+        <Etoiles note={recette.note} onChange={(n) => basculer('note', n)} taille="1.6rem" />
+        {recette.nb_realisations > 0 && <span className="discret">Faite {recette.nb_realisations}× · dernière fois le {new Date(recette.derniere_realisation).toLocaleDateString('fr-FR')}</span>}
+      </div>
+
+      <section className="carte pile">
+        <label>Titre<input {...champ('titre')} /></label>
+        <div className="ligne">
+          <label className="grandit">Pour (personnes)<input type="number" min="1" {...champ('portions')} /></label>
+          <label className="grandit">Temps total (min)<input type="number" min="0" {...champ('temps_total')} /></label>
+        </div>
+        <label>Adresse d'origine<input type="url" {...champ('url_source')} /></label>
+        {recette.url_source && <a href={recette.url_source} target="_blank" rel="noreferrer">Ouvrir la recette d'origine ↗</a>}
+      </section>
+
+      <section className="carte pile">
+        <h2>Ingrédients <span className="discret">pour {recette.portions} personnes</span></h2>
+        {aRelier > 0 && <p className="info">{aRelier} ingrédient{aRelier > 1 ? 's' : ''} à relier au catalogue pour bien tomber dans le bon rayon.</p>}
+        <ul className="lignes-ingredients">
+          {lignes.map((l, i) => (
+            <li key={i} className={l.ingredient_id ? '' : 'a-relier'}>
+              <p className="discret">{l.texte_original}</p>
+              <div className="ligne">
+                <input className="qte" type="number" min="0" step="any" aria-label="Quantité" value={l.quantite ?? ''} onChange={(e) => majLigne(i, { quantite: e.target.value })} />
+                <select className="unite" aria-label="Unité" value={l.unite ?? ''} onChange={(e) => majLigne(i, { unite: e.target.value || null })}>
+                  <option value="">pièce(s)</option>
+                  {Object.entries(LIBELLES_UNITES).map(([code, lib]) => <option key={code} value={code}>{lib}</option>)}
+                </select>
+                <select className="grandit" aria-label="Ingrédient du catalogue" value={l.ingredient_id ?? ''}
+                  onChange={(e) => (e.target.value === '__nouveau' ? setCreation(i) : majLigne(i, { ingredient_id: e.target.value || null }))}>
+                  <option value="">— à relier —</option>
+                  <option value="__nouveau">＋ Nouvel ingrédient…</option>
+                  {parRayon.map((c) => (
+                    <optgroup key={c.id} label={c.nom}>
+                      {c.items.map((ing) => <option key={ing.id} value={ing.id}>{ing.nom}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+                <button type="button" className="discret" aria-label="Retirer" onClick={() => { setLignes(lignes.filter((_, j) => j !== i)); setModifie(true); }}>✕</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={ajouterLigne} className="ligne">
+          <input className="grandit" placeholder="ex. 200 g de farine" value={nouvelleLigne} onChange={(e) => setNouvelleLigne(e.target.value)} />
+          <button>Ajouter</button>
+        </form>
+      </section>
+
+      <section className="carte pile">
+        <h2>Étapes</h2>
+        <textarea rows={8} value={etapesTexte} onChange={(e) => { setEtapesTexte(e.target.value); setModifie(true); }}
+          placeholder="Une étape par paragraphe (laisser une ligne vide entre deux étapes)" />
+      </section>
+
+      <div className="actions collant">
+        <button type="button" className="principal" onClick={enregistrer} disabled={etat?.enCours}>
+          {modifie ? 'Enregistrer les modifications' : 'Enregistré'}
+        </button>
+        {etat?.ok && !modifie && <span className="info">{etat.ok}</span>}
+        {etat?.erreur && <span className="erreur">{etat.erreur}</span>}
+      </div>
+      <button type="button" className="lien danger" onClick={supprimer}>Supprimer cette recette</button>
+
+      {creation !== null && (
+        <Feuille titre="Nouvel ingrédient" onFermer={() => setCreation(null)}>
+          <FormIngredient
+            nomInitial={analyserLigne(lignes[creation]?.texte_original).nom}
+            onTermine={(ing) => { majLigne(creation, { ingredient_id: ing.id }); setCreation(null); }}
+          />
+        </Feuille>
+      )}
+    </>
+  );
+}

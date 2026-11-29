@@ -1,0 +1,34 @@
+# Historique des versions
+
+Règles de numérotation (X.Y.Z) :
+
+- **Z** (1.0.**1**) : corrections et petites améliorations.
+- **Y** (1.**1**.0) : modifications importantes.
+- **X** (**2**.0.0) : modifications majeures, par exemple l'ajout de la gestion de stock.
+
+Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
+
+## [1.0.2] – 2026-11-29
+
+- Adresse et clé publique Supabase du projet regroupées dans `src/config.js`. Les variables GitHub et le fichier `.env` ne sont plus nécessaires.
+
+## [1.0.1] – 2026-11-29
+
+- Hébergement de la page sur **GitHub Pages** à la place de Vercel : publication automatique à chaque envoi sur `main`, après le passage des tests.
+- Clés Supabase lues depuis les variables du dépôt GitHub.
+- Chemins rendus relatifs pour que l'appli fonctionne à l'adresse `https://<compte>.github.io/<dépôt>/`, installation sur téléphone comprise.
+- Guide d'installation mis à jour.
+
+## [1.0.0] – 2026-11-28
+
+Première version utilisable.
+
+- **Foyer partagé** : comptes par e-mail et mot de passe, création d'un foyer, ajout des autres membres par un code d'invitation. Chaque foyer ne voit que ses données (sécurité RLS de Supabase).
+- **Recettes** : import par adresse web (Jow, Marmiton et tout site qui publie ses recettes au format schema.org) ou saisie à la main. Chaque ingrédient importé est analysé (quantité, unité) et relié au catalogue. Note sur 5, favoris, compteur de réalisations et date de dernière réalisation. Recherche et filtres (favoris, 4 étoiles et plus, pas faites depuis un mois).
+- **Menu de la semaine** : midi et soir sur 7 jours, avec les midis de semaine marqués « absents » par défaut. Chaque créneau peut être une recette, des restes, « pas à la maison » ou vide. Le nombre de personnes est réglable par repas (4 par défaut). Un repas de restes augmente automatiquement les portions du repas d'origine. On peut marquer un repas « cuisiné » puis noter la recette, et reprendre la semaine précédente.
+- **Liste de courses** : calcul depuis le menu, avec addition des doublons et quantités adaptées au nombre de personnes, puis arrondi au conditionnement du commerce (paquet de 1 kg, brique de 20 cl, boîte de 6…). Essentiels récurrents proposés à chaque liste. Tri par rayon dans l'ordre du magasin (Grand Frais par défaut). Ajouts libres, cases cochées synchronisées en direct entre téléphones, copie pour le drive.
+- **Impression A4** : liste en 2 colonnes par rayon avec cases à cocher, et menu de la semaine en bas de page.
+- **Réglages** : nombre de personnes par défaut, midis absents, ordre des rayons par magasin, ajout de rayons et de magasins, catalogue d'environ 85 ingrédients courants modifiable (rayon, conditionnement, essentiel, périssable).
+- **Appli installable** sur téléphone (PWA) et utilisable sur ordinateur.
+
+Prévu en 2.0.0 : gestion du stock (sans le frais périssable).
