@@ -11,7 +11,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
 1. Crée un compte sur [supabase.com](https://supabase.com) puis un projet (région Europe, offre gratuite).
 2. Ouvre **SQL Editor**, colle le contenu de `supabase/migrations/20261128000000_v1_0_0_init.sql` et clique sur **Run**.
 3. Dans **Authentication > Sign In / Providers**, laisse **Email** activé. Pour aller plus vite entre vous deux, tu peux désactiver « Confirm email ».
-4. Déploie la fonction d'import de recettes. Le plus simple passe par le site : **Edge Functions > Deploy a new function > Via Editor**, nom `import-recette`, puis colle le contenu de `supabase/functions/import-recette/index.ts` et clique sur **Deploy**.
+4. Déploie la fonction d'import de recettes. Le plus simple passe par le site : **Edge Functions > Deploy a new function > Via Editor**, nom `import-recette`, puis colle le contenu de `supabase/functions/import-recette/index.ts` et clique sur **Deploy**. Ouvre ensuite la fonction, onglet **Details** (ou **Settings**), et **désactive « Verify JWT »** puis enregistre : la fonction vérifie elle-même que l'utilisateur est connecté.
    Autre possibilité, en ligne de commande : `npx supabase login`, `npx supabase link --project-ref <ref>`, puis `npx supabase functions deploy import-recette`.
 5. L'adresse du projet et la clé publique (**Project Settings > API**) sont dans `src/config.js`. Pour changer de projet Supabase, modifie ce fichier. L'adresse s'arrête à `.supabase.co`, sans `/rest/v1/`. N'y mets jamais la clé secrète.
 
@@ -21,7 +21,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.1.0"
+   git commit -m "v1.1.1"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main

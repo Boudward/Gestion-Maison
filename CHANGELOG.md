@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.1.1] – 2026-11-29
+
+- Fonction d'import compatible avec les nouvelles clés Supabase : elle se déploie avec « Verify JWT » désactivé et vérifie elle-même que l'utilisateur est connecté. **À redéployer dans Supabase.**
+- Message d'erreur explicite quand la fonction d'import ne répond pas.
+
 ## [1.1.0] – 2026-11-29
 
 - **Ajout d'une recette Jow directement sur un repas** : depuis le créneau, « Ouvrir Jow », copier le lien de la recette, puis « Coller et ajouter au repas ». La recette est importée dans la bibliothèque et placée sur le repas en un geste. Le lien peut aussi être collé à la main, et fonctionne pour les autres sites de recettes.

@@ -2,6 +2,9 @@
 // Reçoit { url } et renvoie la recette trouvée dans la page :
 // { titre, image_url, portions, temps_total, ingredients: string[], etapes: string[], url_source }
 // Lit les données structurées schema.org "Recipe" (JSON-LD) publiées par Jow, Marmiton, etc.
+//
+// À déployer avec « Verify JWT » DÉSACTIVÉ : la fonction vérifie elle-même que l'appel
+// vient d'un utilisateur connecté (compatible avec les nouvelles clés Supabase).
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -100,10 +103,24 @@ function metaOg(html: string, prop: string): string | null {
   return html.match(re)?.[1] ?? null;
 }
 
+// Vérifie que la requête vient d'un utilisateur connecté de l'appli
+async function utilisateurConnecte(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization") ?? "";
+  const url = Deno.env.get("SUPABASE_URL");
+  const cle = req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  if (!auth.startsWith("Bearer ") || !url) return false;
+  const rep = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: auth, apikey: cle } });
+  return rep.ok;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   try {
+    if (!(await utilisateurConnecte(req))) {
+      return reponse({ erreur: "Connexion requise : reconnecte-toi à l'appli." }, 401);
+    }
+
     const { url } = await req.json();
     if (!url || !/^https?:\/\//i.test(url)) return reponse({ erreur: "Adresse invalide" }, 400);
 

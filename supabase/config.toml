@@ -1,0 +1,4 @@
+# Réglages utilisés par la ligne de commande Supabase (npx supabase functions deploy)
+[functions.import-recette]
+# La fonction contrôle elle-même la connexion de l'utilisateur
+verify_jwt = false

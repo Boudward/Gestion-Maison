@@ -6,6 +6,11 @@ import { analyserLigne, extraireUrl, rapprocher } from './lib/analyse.js';
 export async function lireRecetteEnLigne(url) {
   const { data, error } = await supabase.functions.invoke('import-recette', { body: { url } });
   if (!error) return { recette: data };
+  if (error.name === 'FunctionsFetchError' || error.name === 'FunctionsRelayError') {
+    return {
+      erreur: "La fonction d'import ne répond pas. Dans Supabase > Edge Functions, vérifie qu'elle existe sous le nom « import-recette » et que « Verify JWT » est désactivé.",
+    };
+  }
   let corps = null;
   try {
     corps = await error.context?.json();
