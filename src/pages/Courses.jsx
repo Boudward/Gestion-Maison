@@ -21,7 +21,7 @@ export async function genererListe({ foyer, ingredients, idAutres, semaine, maga
   const recettes = new Map();
   if (ids.length) {
     const [rec, lignes] = await Promise.all([
-      supabase.from('recettes').select('id, titre, portions').in('id', ids),
+      supabase.from('recettes').select('id, titre, portions, indivisible').in('id', ids),
       supabase.from('recette_ingredients').select('*').in('recette_id', ids),
     ]).then((x) => x.map(verifier));
     for (const r of rec) recettes.set(r.id, { ...r, ingredients: lignes.filter((l) => l.recette_id === r.id) });

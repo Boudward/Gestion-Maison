@@ -62,7 +62,7 @@ function Contenu() {
   return (
     <div className="appli">
       <Navigation page={page ?? 'menu'} />
-      <main className="page">{vue}</main>
+      <main className={`page page-${page ?? 'menu'}`}>{vue}</main>
     </div>
   );
 }

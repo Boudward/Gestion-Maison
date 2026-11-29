@@ -8,6 +8,16 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.6.0] – 2026-11-29
+
+- **Menu en briques** : chaque recette d'un repas est une brique distincte, avec une couleur par rôle (bleu entrée, vert plat, ocre enfants, rose dessert), son nombre de personnes et sa croix. Une légende rappelle les couleurs.
+  - Chaque brique se fait glisser seule vers n'importe quel autre repas, où elle s'ajoute aux recettes déjà prévues. Un repas peut recevoir autant de briques que voulu.
+  - Glisser le fond de la case déplace toujours le repas entier.
+  - Ordinateur : 7 colonnes égales et plus larges.
+- **Recettes qui se cuisinent en entier** (quiche, tarte, gâteau, lasagnes…) : option sur la page de la recette, cochée d'office selon le titre. La liste de courses compte toujours une recette complète : une quiche pour 6 prévue pour 3 compte une quiche entière, 8 personnes en comptent deux. Le repas l'indique sous le nombre de personnes.
+- Liste de courses : deux lignes identiques non reliées au catalogue sont additionnées au lieu d'apparaître deux fois.
+- **Base de données : exécuter `20261129300000_v1_6_0_recettes_entieres.sql` dans Supabase** (les recettes déjà enregistrées sont repérées d'après leur titre).
+
 ## [1.5.0] – 2026-11-29
 
 - **Recette : produits hors saison en surbrillance** (fond orangé, avec leur période de saison). Les formes en conserve, surgelées ou séchées (chair, pulpe, coulis ou concentré de tomate, tomates pelées, petits pois surgelés…) ne sont jamais signalées. Elles ne rendent plus une recette « hors saison » dans le menu ni dans le filtre « De saison ».

@@ -1,6 +1,7 @@
 // Import d'une recette depuis une adresse web, puis enregistrement
 import { supabase, verifier } from './supabase.js';
 import { analyserLigne, extraireUrl, rapprocher } from './lib/analyse.js';
+import { estIndivisibleParDefaut } from './lib/courses.js';
 
 // Appelle la fonction serveur "import-recette" (recette, ou produit avec mode: 'produit')
 async function appelerImport(corpsRequete) {
@@ -51,6 +52,7 @@ export async function creerRecette(foyerId, recette, lignes) {
     portions: recette.portions ?? 4,
     temps_total: recette.temps_total ?? null,
     etapes: recette.etapes ?? [],
+    indivisible: estIndivisibleParDefaut(recette.titre),
   }).select().single());
   if (lignes.length) {
     verifier(await supabase.from('recette_ingredients').insert(

@@ -93,6 +93,12 @@ test('liste de courses de la semaine', () => {
   assert.equal(libre.quantite_texte, '1');
   assert.equal(libre.categorie_id, 'autres');
   assert.equal(articles.length, 5);
+
+  // Deux fois la même ligne non reconnue : une seule ligne, quantités additionnées
+  const doublon = calculerArticles({ repas: [repas[0], repas[0]], recettes, ingredients, idAutres: 'autres' });
+  const garni = doublon.filter((a) => a.ingredient_id === null);
+  assert.equal(garni.length, 1);
+  assert.equal(garni[0].quantite_texte, '2');
 });
 
 test('semaine affichée par défaut', async () => {
@@ -153,4 +159,27 @@ test('formes conservées', async () => {
     { ingredient_id: 'courgette', texte_original: '2 courgettes' },
     { ingredient_id: null, texte_original: 'basilic' },
   ]), ['courgette']);
+});
+
+test('recettes qui se cuisinent en entier', async () => {
+  const { estIndivisibleParDefaut, facteurRecette, calculerArticles } = await import('../src/lib/courses.js');
+  assert.equal(estIndivisibleParDefaut('Quiche lorraine'), true);
+  assert.equal(estIndivisibleParDefaut('Gâteau au chocolat'), true);
+  assert.equal(estIndivisibleParDefaut('Tarte aux pommes'), true);
+  assert.equal(estIndivisibleParDefaut('Salade de tomates'), false);
+  assert.equal(estIndivisibleParDefaut('Tartiflette'), false);
+  const quiche = { portions: 6, indivisible: true };
+  assert.equal(facteurRecette(3, quiche), 1); // une quiche entière, pas une demie
+  assert.equal(facteurRecette(6, quiche), 1);
+  assert.equal(facteurRecette(8, quiche), 2);
+  assert.equal(facteurRecette(3, { portions: 6 }), 0.5);
+
+  const ingredients = new Map([['oeuf', { id: 'oeuf', nom: 'œuf', unite_base: 'piece' }], ['pate', { id: 'pate', nom: 'pâte brisée', unite_base: 'piece', format_qte: 1, format_libelle: 'rouleau' }]]);
+  const recettes = new Map([['q', { titre: 'Quiche', portions: 6, indivisible: true, ingredients: [
+    { ingredient_id: 'oeuf', quantite: 3, unite: null, texte_original: '3 œufs' },
+    { ingredient_id: 'pate', quantite: 1, unite: null, texte_original: '1 pâte brisée' },
+  ] }]]);
+  const articles = calculerArticles({ repas: [{ etat: 'recette', recette_id: 'q', nb_personnes: 2 }], recettes, ingredients });
+  assert.equal(articles.find((a) => a.libelle === 'œuf').quantite_texte, '3');
+  assert.equal(articles.find((a) => a.libelle === 'pâte brisée').quantite_texte, '1 rouleau');
 });

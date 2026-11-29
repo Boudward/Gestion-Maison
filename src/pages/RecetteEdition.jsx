@@ -84,6 +84,7 @@ export default function RecetteEdition({ id }) {
         etapes: etapesTexte.split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean),
         note: recette.note,
         favori: recette.favori,
+        indivisible: recette.indivisible,
       }).eq('id', id));
       verifier(await supabase.from('recette_ingredients').delete().eq('recette_id', id));
       if (lignes.length) {
@@ -144,6 +145,11 @@ export default function RecetteEdition({ id }) {
           <label className="grandit">Pour (personnes)<input type="number" min="1" {...champ('portions')} /></label>
           <label className="grandit">Temps total (min)<input type="number" min="0" {...champ('temps_total')} /></label>
         </div>
+        <label className="case">
+          <input type="checkbox" checked={Boolean(recette.indivisible)}
+            onChange={(e) => { setRecette({ ...recette, indivisible: e.target.checked }); setModifie(true); }} />
+          Se cuisine en entier (quiche, gâteau…) : la liste de courses compte toujours une recette complète
+        </label>
         <label>Adresse d'origine<input type="url" {...champ('url_source')} /></label>
         {recette.url_source && <a href={recette.url_source} target="_blank" rel="noreferrer">Ouvrir la recette d'origine ↗</a>}
       </section>

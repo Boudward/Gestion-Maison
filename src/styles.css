@@ -238,3 +238,51 @@ textarea { resize: vertical; }
 .croix:hover { background: rgb(0 0 0 / 0.06); color: var(--rouge); }
 .fantome { position: fixed; z-index: 30; pointer-events: none; background: var(--vert); color: #fff; padding: 0.4rem 0.7rem; border-radius: 8px; font-size: 0.9rem; max-width: 70vw; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
 .astuce { font-size: 0.8rem; }
+
+/* Briques de recettes, une couleur par rôle */
+:root {
+  --entree: #2f6fa3; --entree-fond: #e4eef7;
+  --plat: #2f6f4f; --plat-fond: #e3efe8;
+  --enfants: #b7791f; --enfants-fond: #fbf0dc;
+  --dessert: #a8467a; --dessert-fond: #f7e5ef;
+}
+.creneau-contenu { display: flex; flex-direction: column; gap: 0.3rem; }
+.brique {
+  display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
+  border-left: 4px solid var(--c); background: var(--f); color: var(--texte);
+  border-radius: 8px; padding: 0.3rem 0.2rem 0.3rem 0.5rem; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab;
+}
+.brique.role-entree { --c: var(--entree); --f: var(--entree-fond); }
+.brique.role-plat { --c: var(--plat); --f: var(--plat-fond); }
+.brique.role-enfants { --c: var(--enfants); --f: var(--enfants-fond); }
+.brique.role-dessert { --c: var(--dessert); --f: var(--dessert-fond); }
+.brique-role { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--c); }
+.brique-titre { flex: 1; min-width: 6rem; font-weight: 500; }
+.brique-nb { font-size: 0.75rem; color: var(--doux); white-space: nowrap; }
+.brique.en-deplacement { opacity: 0.35; }
+.creneau.etat-recette { background: var(--carte); border: 1px solid var(--ligne); }
+.legende { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.legende .brique { cursor: default; padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 600; }
+.fantome.brique { color: var(--texte); background: var(--f); border-left: 4px solid var(--c); }
+.plat-carte { border-left: 5px solid var(--c); }
+.plat-carte.role-entree { --c: var(--entree); }
+.plat-carte.role-plat { --c: var(--plat); }
+.plat-carte.role-enfants { --c: var(--enfants); }
+.plat-carte.role-dessert { --c: var(--dessert); }
+/* Créneau avec recettes : en-tête (midi/soir + pastilles) puis briques sur toute la largeur */
+.creneau.etat-recette { flex-wrap: wrap; }
+.creneau.etat-recette .creneau-nom { width: auto; flex: 1; }
+.creneau.etat-recette .creneau-contenu { order: 5; flex-basis: 100%; }
+.brique { flex-wrap: nowrap; }
+.brique-titre { min-width: 0; }
+.brique .croix { margin-left: 0; }
+/* Ordinateur : 7 colonnes égales, plus de largeur pour le menu, briques sur plusieurs lignes */
+@media (min-width: 760px) {
+  .grille-semaine { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .page-menu { max-width: 1440px; }
+  .brique { flex-wrap: wrap; row-gap: 0.1rem; }
+  .brique-role { flex-basis: 100%; }
+  .brique-titre { flex: 1 1 100%; font-size: 0.9rem; overflow-wrap: anywhere; }
+  .brique-nb { flex: 1; }
+}

@@ -8,6 +8,7 @@ import Feuille from '../components/Feuille.jsx';
 import Etoiles from '../components/Etoiles.jsx';
 import ImportJow from '../components/ImportJow.jsx';
 import { aUneSaison, horsSaison, produitsSaisonniersDe } from '../lib/saisons.js';
+import { facteurRecette } from '../lib/courses.js';
 
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
@@ -45,7 +46,7 @@ export default function Menu({ semaine }) {
     const [r, rec, compo] = await Promise.all([
       supabase.from('repas').select('*').eq('foyer_id', foyer.id)
         .gte('date', debutIso).lte('date', iso(ajouterJours(debut, 6))),
-      supabase.from('recettes').select('id, titre, image_url, portions, note, favori, nb_realisations, derniere_realisation')
+      supabase.from('recettes').select('id, titre, image_url, portions, indivisible, note, favori, nb_realisations, derniere_realisation')
         .eq('foyer_id', foyer.id),
       supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
@@ -91,7 +92,7 @@ export default function Menu({ semaine }) {
 
   // ---------- Déplacer un repas par cliquer-glisser (souris) ou appui long puis glisser (tactile)
   const deplacable = (s) => ['recette', 'restes', 'saute'].includes(s.etat);
-  const [glisse, setGlisse] = useState(null); // { source, x, y, cible }
+  const [glisse, setGlisse] = useState(null); // { source, plat?, x, y, cible } ; plat = une seule brique déplacée
   const geste = useRef(null);
   const ignorerClic = useRef(false);
 
@@ -109,6 +110,14 @@ export default function Menu({ semaine }) {
     if (cibleOccupee && dst.plats.length) verifier(await supabase.from('repas_recettes').update({ repas_id: ligneSrc.id }).in('id', dst.plats.map((p) => p.id)));
   }
 
+  // Déplace une seule recette (brique) vers un autre repas, où elle s'ajoute aux recettes déjà prévues
+  async function deplacerPlat(plat, src, dst) {
+    if (src.date === dst.date && src.creneau === dst.creneau) return;
+    const cible = dst.etat === 'recette' && dst.id ? dst : await enregistrerRepas(dst, { etat: 'recette', cuisine: false });
+    verifier(await supabase.from('repas_recettes').update({ repas_id: cible.id, position: dst.plats.length }).eq('id', plat.id));
+    if (src.plats.length === 1) verifier(await supabase.from('repas').update({ etat: 'vide', cuisine: false }).eq('id', src.id));
+  }
+
   function cibleSous(x, y) {
     const el = document.elementFromPoint(x, y)?.closest('[data-date]');
     return el ? { date: el.dataset.date, creneau: el.dataset.creneau } : null;
@@ -117,12 +126,13 @@ export default function Menu({ semaine }) {
   function demarrerGlisse(g, x, y) {
     g.actif = true;
     navigator.vibrate?.(30);
-    setGlisse({ source: g.slot, x, y, cible: null });
+    setGlisse({ source: g.slot, plat: g.plat, x, y, cible: null });
   }
 
-  function debutGeste(e, slot) {
-    if (!deplacable(slot) || e.button > 0 || e.target.closest('.croix')) return;
-    const g = { slot, x0: e.clientX, y0: e.clientY, souris: e.pointerType === 'mouse', actif: false };
+  function debutGeste(e, slot, plat = null) {
+    if ((!plat && !deplacable(slot)) || e.button > 0 || e.target.closest('.croix')) return;
+    if (plat) e.stopPropagation(); // la brique part seule, pas tout le repas
+    const g = { slot, plat, x0: e.clientX, y0: e.clientY, souris: e.pointerType === 'mouse', actif: false };
     if (!g.souris) g.minuteur = setTimeout(() => demarrerGlisse(g, g.x0, g.y0), 400);
     geste.current = g;
   }
@@ -154,7 +164,9 @@ export default function Menu({ semaine }) {
       const cible = e.type === 'pointerup' ? cibleSous(e.clientX, e.clientY) : null;
       if (cible) {
         try {
-          await deplacer(g.slot, creneau(depuisIso(cible.date), cible.creneau));
+          const dst = creneau(depuisIso(cible.date), cible.creneau);
+          if (g.plat) await deplacerPlat(g.plat, g.slot, dst);
+          else await deplacer(g.slot, dst);
           await charger();
         } catch (err) {
           setErreur(err.message);
@@ -279,6 +291,9 @@ export default function Menu({ semaine }) {
         <h1>Menu</h1>
       </header>
       <ChoixSemaine debut={debut} page="menu" />
+      <div className="legende">
+        {ROLES.map((r) => <span key={r.id} className={`brique role-${r.id}`}>{r.libelle}</span>)}
+      </div>
 
       {erreur && <p className="erreur" onClick={() => setErreur(null)}>{erreur}</p>}
       {info && (
@@ -303,7 +318,7 @@ export default function Menu({ semaine }) {
                   tabIndex={0}
                   data-date={s.date}
                   data-creneau={nom}
-                  className={`creneau etat-${s.etat} ${deplacable(s) ? 'deplacable' : ''} ${glisse?.cible?.date === s.date && glisse?.cible?.creneau === nom ? 'cible' : ''} ${glisse?.source.date === s.date && glisse?.source.creneau === nom ? 'en-deplacement' : ''}`}
+                  className={`creneau etat-${s.etat} ${deplacable(s) ? 'deplacable' : ''} ${glisse?.cible?.date === s.date && glisse?.cible?.creneau === nom ? 'cible' : ''} ${!glisse?.plat && glisse?.source.date === s.date && glisse?.source.creneau === nom ? 'en-deplacement' : ''}`}
                   onPointerDown={(e) => debutGeste(e, s)}
                   onClick={() => { if (!ignorerClic.current) setOuvert({ date: s.date, creneau: nom }); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') setOuvert({ date: s.date, creneau: nom }); }}
@@ -311,10 +326,14 @@ export default function Menu({ semaine }) {
                   <span className="creneau-nom">{nom}</span>
                   <span className="creneau-contenu">
                     {s.etat === 'recette' && s.plats.map((p) => (
-                      <span key={p.id} className="ligne-plat">
-                        {p.role !== 'plat' && <span className="role">{libelleRole(p.role)} · </span>}
-                        {recetteParId.get(p.recette_id)?.titre}
-                        {p.role === 'enfants' && <span className="discret"> ({p.nb_personnes})</span>}
+                      <span
+                        key={p.id}
+                        className={`brique role-${p.role} ${glisse?.plat?.id === p.id ? 'en-deplacement' : ''}`}
+                        onPointerDown={(e) => debutGeste(e, s, p)}
+                      >
+                        <span className="brique-role">{libelleRole(p.role)}</span>
+                        <span className="brique-titre">{recetteParId.get(p.recette_id)?.titre}</span>
+                        <span className="brique-nb">{p.nb_personnes} p.</span>
                         <button type="button" className="croix" aria-label={`Retirer ${recetteParId.get(p.recette_id)?.titre ?? 'la recette'}`}
                           onClick={(e) => { e.stopPropagation(); agir(retirerPlat)(s, p); }}>✕</button>
                       </span>
@@ -329,9 +348,6 @@ export default function Menu({ semaine }) {
                     {s.etat !== 'recette' && s.etat !== 'restes' && ETATS[s.etat].libelle}
                   </span>
                   {horsSaisonRepas && <span className="pastille hors">hors saison</span>}
-                  {s.etat === 'recette' && (
-                    <span className="pastille">{Math.max(...s.plats.filter((p) => p.role === 'plat').map((p) => p.nb_personnes), s.plats[0].nb_personnes)} p.</span>
-                  )}
                   {s.etat === 'restes' && <span className="pastille">{s.nb_personnes} p.</span>}
                   {s.cuisine && <span className="pastille ok">✓</span>}
                 </div>
@@ -341,13 +357,18 @@ export default function Menu({ semaine }) {
         ))}
       </div>
 
-      <p className="discret centre astuce">Astuce : pour déplacer un repas, fais-le glisser (au doigt, appui long puis glisser).</p>
+      <p className="discret centre astuce">
+        Fais glisser une brique vers un autre repas pour la déplacer, ou le fond de la case pour déplacer tout le repas
+        (au doigt : appui long puis glisser).
+      </p>
 
       {glisse && (
-        <div className="fantome" style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
-          {glisse.source.plats.length
-            ? glisse.source.plats.map((p) => recetteParId.get(p.recette_id)?.titre).join(' + ')
-            : ETATS[glisse.source.etat].libelle}
+        <div className={`fantome ${glisse.plat ? `brique role-${glisse.plat.role}` : ''}`} style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
+          {glisse.plat
+            ? recetteParId.get(glisse.plat.recette_id)?.titre
+            : glisse.source.plats.length
+              ? glisse.source.plats.map((p) => recetteParId.get(p.recette_id)?.titre).join(' + ')
+              : ETATS[glisse.source.etat].libelle}
         </div>
       )}
 
@@ -422,7 +443,7 @@ function EditionCreneau({
                 {slot.plats.map((p) => {
                   const rec = recetteParId.get(p.recette_id);
                   return (
-                    <li key={p.id} className="carte pile">
+                    <li key={p.id} className={`carte pile plat-carte role-${p.role}`}>
                       <div className="ligne">
                         <select className="role-select" value={p.role} onChange={(e) => onModifierPlat(p, { role: e.target.value })} aria-label="Rôle dans le repas">
                           {ROLES.map((r) => <option key={r.id} value={r.id}>{r.libelle}</option>)}
@@ -431,6 +452,11 @@ function EditionCreneau({
                         <button type="button" className="discret retirer" onClick={() => onRetirerPlat(p)} aria-label={`Retirer ${rec?.titre}`}>✕</button>
                       </div>
                       <Compteur valeur={p.nb_personnes} onChange={(n) => onModifierPlat(p, { nb_personnes: n })} />
+                      {rec?.indivisible && (
+                        <p className="discret">
+                          Se cuisine en entier : {facteurRecette(p.nb_personnes, rec)} recette{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} complète{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} (prévue{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} pour {rec.portions}) dans la liste de courses.
+                        </p>
+                      )}
                       {slot.cuisine && rec && <Etoiles note={rec.note} onChange={(n) => onNoter(rec.id, n)} taille="1.5rem" />}
                     </li>
                   );

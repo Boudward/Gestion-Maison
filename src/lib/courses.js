@@ -2,6 +2,19 @@
 import { versBase, quantiteAchat } from './quantites.js';
 import { LIBELLES_UNITES, analyserLigne } from './analyse.js';
 
+// Recettes qui se cuisinent en entier : on ne fait pas une demi-quiche ni un demi-gâteau
+const PLATS_ENTIERS = /\b(quiches?|tartes?|tartelettes?|tourtes?|g[âa]teaux?|cakes?|clafoutis|flans?|pizzas?|cheesecakes?|fondants?|moelleux|brownies?|bûches?|buches?|charlottes?|tiramisu|lasagnes?|terrines?|pâtés? en cro[ûu]te)\b/i;
+
+export function estIndivisibleParDefaut(titre) {
+  return PLATS_ENTIERS.test(String(titre ?? ''));
+}
+
+// Nombre de fois qu'on cuisine la recette pour nb personnes ; recette entière = arrondi au-dessus
+export function facteurRecette(nbPersonnes, recette) {
+  const parts = nbPersonnes / (recette.portions || 1);
+  return recette.indivisible ? Math.max(1, Math.ceil(parts - 1e-9)) : parts;
+}
+
 function arrondir(n) {
   return Number(n.toFixed(2)).toLocaleString('fr-FR');
 }
@@ -16,26 +29,23 @@ function arrondir(n) {
  */
 export function calculerArticles({ repas, recettes, ingredients, essentiels = [], idAutres = null }) {
   const parIngredient = new Map();
-  const libres = [];
+  const libres = new Map(); // lignes non reliées au catalogue, additionnées si identiques
 
   for (const r of repas) {
     if (r.etat !== 'recette' || !r.recette_id) continue;
     const recette = recettes.get(r.recette_id);
     if (!recette) continue;
-    const facteur = r.nb_personnes / (recette.portions || 1);
+    const facteur = facteurRecette(r.nb_personnes, recette);
 
     for (const ri of recette.ingredients ?? []) {
       const ing = ri.ingredient_id ? ingredients.get(ri.ingredient_id) : null;
       if (!ing) {
-        const q = ri.quantite != null ? `${arrondir(ri.quantite * facteur)} ${ri.unite ? LIBELLES_UNITES[ri.unite] ?? ri.unite : ''}`.trim() : '';
-        libres.push({
-          ingredient_id: null,
-          categorie_id: idAutres,
-          libelle: (ri.quantite != null && analyserLigne(ri.texte_original).nom) || ri.texte_original,
-          quantite_texte: q,
-          detail: recette.titre,
-          source: 'menu',
-        });
+        const libelle = (ri.quantite != null && analyserLigne(ri.texte_original).nom) || ri.texte_original;
+        const cle = `${libelle.toLowerCase()}|${ri.unite ?? ''}`;
+        const ligne = libres.get(cle) ?? { libelle, unite: ri.unite, quantite: null, recettes: new Set() };
+        if (ri.quantite != null) ligne.quantite = (ligne.quantite ?? 0) + ri.quantite * facteur;
+        ligne.recettes.add(recette.titre);
+        libres.set(cle, ligne);
         continue;
       }
       const ligne = parIngredient.get(ing.id) ?? { ing, base: 0, autres: [], recettes: new Set() };
@@ -75,7 +85,18 @@ export function calculerArticles({ repas, recettes, ingredients, essentiels = []
     });
   }
 
-  return [...articles, ...libres];
+  for (const l of libres.values()) {
+    articles.push({
+      ingredient_id: null,
+      categorie_id: idAutres,
+      libelle: l.libelle,
+      quantite_texte: l.quantite != null ? `${arrondir(l.quantite)} ${l.unite ? LIBELLES_UNITES[l.unite] ?? l.unite : ''}`.trim() : '',
+      detail: [...l.recettes].join(', '),
+      source: 'menu',
+    });
+  }
+
+  return articles;
 }
 
 // Regroupe les articles par rayon, dans l'ordre du magasin
