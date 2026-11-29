@@ -104,3 +104,18 @@ test('lien collé depuis Jow', async () => {
   assert.equal(extraireUrl('https://www.marmiton.org/recettes/quiche.aspx'), 'https://www.marmiton.org/recettes/quiche.aspx');
   assert.equal(extraireUrl('pas de lien'), null);
 });
+
+test('fiche produit depuis une page d\'enseigne', async () => {
+  const { ficheProduit, lireTaille } = await import('../src/lib/produits.js');
+  const cats = ['Fruits & légumes', 'Crèmerie & fromages', 'Épicerie salée', 'Épicerie sucrée', 'Boissons', 'Autres'].map((nom, i) => ({ id: `c${i}`, nom }));
+  assert.deepEqual(lireTaille('Farine de blé T45 1kg'), { qte: 1000, base: 'g', libelle: '1 kg' });
+  assert.deepEqual(lireTaille('Crème entière 30% 20 cl'), { qte: 200, base: 'ml', libelle: '20 cl' });
+  assert.deepEqual(lireTaille('Yaourt nature 4x125g'), { qte: 500, base: 'g', libelle: 'lot de 4 × 125 g' });
+  assert.deepEqual(lireTaille('Oeufs frais x6'), { qte: 6, base: 'piece', libelle: 'lot de 6' });
+  const f = ficheProduit({ nom: 'Farine de blé T45 Francine 1kg | Carrefour', marque: 'Francine', fil_ariane: 'Accueil > Épicerie salée > Farines' }, cats);
+  assert.equal(f.nom, 'farine de blé t45');
+  assert.equal(f.format_qte, 1000);
+  assert.equal(f.categorie_id, 'c2');
+  assert.equal(ficheProduit({ nom: 'Lait demi-écrémé 1L' }, cats).categorie_id, 'c1');
+  assert.equal(ficheProduit({ nom: 'Lait demi-écrémé 1L' }, cats).format_libelle, '1 L');
+});

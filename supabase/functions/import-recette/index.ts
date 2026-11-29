@@ -1,6 +1,8 @@
 // Fonction Supabase "import-recette" (V1.0.0)
 // Reçoit { url } et renvoie la recette trouvée dans la page :
 // { titre, image_url, portions, temps_total, ingredients: string[], etapes: string[], url_source }
+// Avec { url, mode: "produit" } (page produit d'une enseigne), renvoie :
+// { nom, marque, image_url, taille, fil_ariane, url_source }
 // Lit les données structurées schema.org "Recipe" (JSON-LD) publiées par Jow, Marmiton, etc.
 //
 // À déployer avec « Verify JWT » DÉSACTIVÉ : la fonction vérifie elle-même que l'appel
@@ -19,25 +21,59 @@ function reponse(corps: unknown, status = 200) {
   });
 }
 
-// Cherche récursivement un objet de type Recipe (gère @graph et les tableaux)
-function trouverRecette(noeud: any): any | null {
+// Cherche récursivement un objet du type voulu (Recipe, Product…) ; gère @graph et les tableaux
+function trouverType(noeud: any, voulu: string): any | null {
   if (!noeud || typeof noeud !== "object") return null;
   if (Array.isArray(noeud)) {
     for (const n of noeud) {
-      const r = trouverRecette(n);
+      const r = trouverType(n, voulu);
       if (r) return r;
     }
     return null;
   }
   const type = noeud["@type"];
-  if (type === "Recipe" || (Array.isArray(type) && type.includes("Recipe"))) return noeud;
-  for (const cle of ["@graph", "mainEntity", "itemListElement"]) {
+  if (type === voulu || (Array.isArray(type) && type.includes(voulu))) return noeud;
+  for (const cle of ["@graph", "mainEntity", "itemListElement", "itemOffered"]) {
     if (noeud[cle]) {
-      const r = trouverRecette(noeud[cle]);
+      const r = trouverType(noeud[cle], voulu);
       if (r) return r;
     }
   }
   return null;
+}
+
+// Tous les blocs JSON-LD de la page
+function blocsJsonLd(html: string): any[] {
+  const blocs: any[] = [];
+  for (const s of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      blocs.push(JSON.parse(s[1].trim()));
+    } catch {
+      // JSON invalide : ignoré
+    }
+  }
+  return blocs;
+}
+
+function produit(html: string, url: string) {
+  const blocs = blocsJsonLd(html);
+  const p = trouverType(blocs, "Product");
+  const fil = trouverType(blocs, "BreadcrumbList");
+  const filTexte = (fil?.itemListElement ?? [])
+    .map((e: any) => texte(e.name ?? e.item?.name ?? ""))
+    .filter(Boolean)
+    .join(" > ");
+  const poids = p?.weight ? `${p.weight.value ?? ""} ${p.weight.unitText ?? p.weight.unitCode ?? ""}`.trim() : "";
+  const titreBrut = metaOg(html, "og:title") ?? html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? "";
+  return {
+    nom: texte(p?.name ?? titreBrut),
+    marque: texte(typeof p?.brand === "string" ? p.brand : p?.brand?.name ?? ""),
+    image_url: image(p?.image) ?? metaOg(html, "og:image"),
+    taille: texte(p?.size ?? poids ?? ""),
+    description: texte(p?.description ?? metaOg(html, "og:description") ?? "").slice(0, 300),
+    fil_ariane: filTexte,
+    url_source: url,
+  };
 }
 
 const ENTITES: Record<string, string> = {
@@ -121,7 +157,7 @@ Deno.serve(async (req) => {
       return reponse({ erreur: "Connexion requise : reconnecte-toi à l'appli." }, 401);
     }
 
-    const { url } = await req.json();
+    const { url, mode } = await req.json();
     if (!url || !/^https?:\/\//i.test(url)) return reponse({ erreur: "Adresse invalide" }, 400);
 
     const page = await fetch(url, {
@@ -130,19 +166,19 @@ Deno.serve(async (req) => {
         "Accept-Language": "fr-FR,fr;q=0.9",
       },
     });
+    if (page.status === 403 || page.status === 429) {
+      return reponse({ erreur: `Ce site refuse la lecture automatique (erreur ${page.status}). Saisis-le à la main.` }, 502);
+    }
     if (!page.ok) return reponse({ erreur: `La page répond ${page.status}` }, 502);
     const html = await page.text();
 
-    let recette: any = null;
-    const scripts = html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
-    for (const s of scripts) {
-      try {
-        recette = trouverRecette(JSON.parse(s[1].trim()));
-      } catch {
-        // JSON invalide : on passe au suivant
-      }
-      if (recette) break;
+    if (mode === "produit") {
+      const p = produit(html, url);
+      if (!p.nom) return reponse({ erreur: "Aucun produit lisible sur cette page. Saisis-le à la main." }, 422);
+      return reponse(p);
     }
+
+    const recette = trouverType(blocsJsonLd(html), "Recipe");
 
     if (!recette) {
       return reponse({

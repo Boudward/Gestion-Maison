@@ -124,7 +124,7 @@ export default function Menu({ semaine }) {
       {info && (
         <p className="info" onClick={() => setInfo(null)}>
           « {info.recette.titre} » ajoutée au menu.
-          {info.nbARelier > 0 && <> {info.nbARelier} ingrédient{info.nbARelier > 1 ? 's' : ''} à relier au catalogue : <a href={`#/recette/${info.recette.id}`}>vérifier la recette</a>.</>}
+          {info.nbARelier > 0 && <> {info.nbARelier} ingrédient{info.nbARelier > 1 ? 's' : ''} à relier à un produit du catalogue : <a href={`#/recette/${info.recette.id}`}>vérifier la recette</a>.</>}
         </p>
       )}
 

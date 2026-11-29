@@ -2,10 +2,10 @@
 import { supabase, verifier } from './supabase.js';
 import { analyserLigne, extraireUrl, rapprocher } from './lib/analyse.js';
 
-// Appelle la fonction serveur "import-recette"
-export async function lireRecetteEnLigne(url) {
-  const { data, error } = await supabase.functions.invoke('import-recette', { body: { url } });
-  if (!error) return { recette: data };
+// Appelle la fonction serveur "import-recette" (recette, ou produit avec mode: 'produit')
+async function appelerImport(corpsRequete) {
+  const { data, error } = await supabase.functions.invoke('import-recette', { body: corpsRequete });
+  if (!error) return { donnees: data };
   if (error.name === 'FunctionsFetchError' || error.name === 'FunctionsRelayError') {
     return {
       erreur: "La fonction d'import ne répond pas. Dans Supabase > Edge Functions, vérifie qu'elle existe sous le nom « import-recette » et que « Verify JWT » est désactivé.",
@@ -18,6 +18,19 @@ export async function lireRecetteEnLigne(url) {
     // pas de corps JSON
   }
   return { erreur: corps?.erreur ?? error.message, partiel: corps };
+}
+
+export async function lireRecetteEnLigne(url) {
+  const { donnees, ...reste } = await appelerImport({ url });
+  return donnees ? { recette: donnees } : reste;
+}
+
+// Lit une page produit d'enseigne : { produit } ou { erreur }
+export async function lireProduitEnLigne(texteOuUrl) {
+  const url = extraireUrl(texteOuUrl);
+  if (!url) return { erreur: 'Aucune adresse web trouvée dans le texte collé.' };
+  const { donnees, erreur } = await appelerImport({ url, mode: 'produit' });
+  return donnees ? { produit: donnees } : { erreur };
 }
 
 // Transforme les lignes de texte en ingrédients rapprochés du catalogue

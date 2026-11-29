@@ -59,8 +59,17 @@ function OrdreRayons() {
 
   useEffect(() => {
     const rang = new Map(ordres.filter((o) => o.magasin_id === magasinId).map((o) => [o.categorie_id, o.ordre]));
-    setListe([...categories].sort((a, b) => (rang.get(a.id) ?? 999) - (rang.get(b.id) ?? 999)));
+    setListe(categories.filter((c) => rang.has(c.id)).sort((a, b) => rang.get(a.id) - rang.get(b.id)));
   }, [categories, ordres, magasinId]);
+
+  // Rayons qui n'existent pas dans ce magasin (retirés avec la croix)
+  const absents = categories.filter((c) => !liste.some((l) => l.id === c.id));
+
+  async function retirer(c) {
+    setListe(liste.filter((l) => l.id !== c.id));
+    verifier(await supabase.from('magasin_categories').delete().eq('magasin_id', magasinId).eq('categorie_id', c.id));
+    await recharger();
+  }
 
   async function sauver(nouvelle) {
     setListe(nouvelle);
@@ -92,7 +101,7 @@ function OrdreRayons() {
     if (!nouveauMagasin.trim()) return;
     const m = verifier(await supabase.from('magasins').insert({ foyer_id: foyer.id, nom: nouveauMagasin.trim() }).select().single());
     verifier(await supabase.from('magasin_categories').insert(
-      liste.map((c, i) => ({ foyer_id: foyer.id, magasin_id: m.id, categorie_id: c.id, ordre: i + 1 })),
+      [...liste, ...absents].map((c, i) => ({ foyer_id: foyer.id, magasin_id: m.id, categorie_id: c.id, ordre: i + 1 })),
     ));
     setNouveauMagasin('');
     await recharger();
@@ -108,7 +117,7 @@ function OrdreRayons() {
   return (
     <section className="carte pile">
       <h2>Ordre des rayons</h2>
-      <p className="discret">Range les rayons dans l'ordre où tu les parcours : la liste de courses suivra cet ordre.</p>
+      <p className="discret">Range les rayons dans l'ordre où tu les parcours : la liste de courses suivra cet ordre. La croix retire un rayon qui n'existe pas dans ce magasin.</p>
       <div className="ligne">
         <select className="grandit" value={magasinId} onChange={(e) => setMagasinId(e.target.value)}>
           {magasins.map((m) => <option key={m.id} value={m.id}>{m.nom}{m.par_defaut ? ' (par défaut)' : ''}</option>)}
@@ -121,9 +130,20 @@ function OrdreRayons() {
             <span className="grandit">{c.nom}</span>
             <button type="button" className="discret" onClick={() => deplacer(i, -1)} disabled={i === 0} aria-label={`Monter ${c.nom}`}>↑</button>
             <button type="button" className="discret" onClick={() => deplacer(i, 1)} disabled={i === liste.length - 1} aria-label={`Descendre ${c.nom}`}>↓</button>
+            <button type="button" className="discret retirer" onClick={() => retirer(c)} aria-label={`Retirer ${c.nom} de ce magasin`}>✕</button>
           </li>
         ))}
       </ol>
+      {absents.length > 0 && (
+        <div className="pile">
+          <p className="discret">Rayons absents de ce magasin (leurs produits s'affichent en fin de liste) :</p>
+          <div className="ligne">
+            {absents.map((c) => (
+              <button key={c.id} type="button" className="puce" onClick={() => sauver([...liste, c])}>＋ {c.nom}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <form onSubmit={ajouterRayon} className="ligne">
         <input className="grandit" placeholder="Nouveau rayon" value={nouveauRayon} onChange={(e) => setNouveauRayon(e.target.value)} />
         <button>Ajouter</button>
@@ -153,7 +173,7 @@ function Catalogue() {
 
   return (
     <section className="carte pile">
-      <h2>Catalogue d'ingrédients</h2>
+      <h2>Catalogue de produits</h2>
       <p className="discret">Le rayon et le conditionnement servent à ranger et arrondir la liste. ★ = essentiel récurrent.</p>
       <div className="ligne">
         <input type="search" className="grandit" placeholder="Chercher…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
@@ -172,7 +192,7 @@ function Catalogue() {
         ))}
       </ul>
       {edition && (
-        <Feuille titre={edition.id ? edition.nom : 'Nouvel ingrédient'} onFermer={() => setEdition(null)}>
+        <Feuille titre={edition.id ? edition.nom : 'Nouveau produit'} onFermer={() => setEdition(null)}>
           <FormIngredient ingredient={edition.id ? edition : null} nomInitial={recherche} onTermine={() => setEdition(null)} />
         </Feuille>
       )}

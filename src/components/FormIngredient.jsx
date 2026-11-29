@@ -1,7 +1,9 @@
-// Création ou modification d'un ingrédient du catalogue
+// Création ou modification d'un produit du catalogue (pré-remplissage possible depuis le lien d'une enseigne)
 import { useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
+import { lireProduitEnLigne } from '../recettes.js';
+import { ficheProduit } from '../lib/produits.js';
 
 const UNITES_BASE = [
   { id: 'g', libelle: 'au poids (g)' },
@@ -23,7 +25,33 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
     perissable: ingredient?.perissable ?? false,
   }));
   const [erreur, setErreur] = useState(null);
+  const [lien, setLien] = useState('');
+  const [lecture, setLecture] = useState({});
   const maj = (cle) => (e) => setV({ ...v, [cle]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+
+  async function remplirDepuisLien(e) {
+    e.preventDefault();
+    setLecture({ enCours: true });
+    try {
+      const { produit, erreur: err } = await lireProduitEnLigne(lien);
+      if (err) {
+        setLecture({ erreur: err });
+        return;
+      }
+      const fiche = ficheProduit(produit, categories);
+      setV((avant) => ({
+        ...avant,
+        nom: fiche.nom || avant.nom,
+        unite_base: fiche.unite_base,
+        format_qte: fiche.format_qte,
+        format_libelle: fiche.format_libelle,
+        categorie_id: fiche.categorie_id ?? avant.categorie_id,
+      }));
+      setLecture({ ok: `Fiche remplie depuis « ${produit.nom} ». Vérifie et ajuste avant d'enregistrer.` });
+    } catch (err) {
+      setLecture({ erreur: err.message });
+    }
+  }
 
   async function valider(e) {
     e.preventDefault();
@@ -46,13 +74,22 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       await recharger();
       onTermine?.(res);
     } catch (err) {
-      setErreur(err.message.includes('duplicate') ? 'Cet ingrédient existe déjà.' : err.message);
+      setErreur(err.message.includes('duplicate') ? 'Ce produit existe déjà dans le catalogue.' : err.message);
     }
   }
 
   const unite = { g: 'g', ml: 'ml', piece: 'pièces' }[v.unite_base];
 
   return (
+    <div className="pile">
+    <form onSubmit={remplirDepuisLien} className="import-jow pile">
+      <label>Remplir depuis le site d'une enseigne
+        <input placeholder="Colle le lien de la page du produit" value={lien} onChange={(e) => setLien(e.target.value)} />
+      </label>
+      <button disabled={lecture.enCours || !lien.trim()}>{lecture.enCours ? 'Lecture…' : '🔗 Remplir la fiche'}</button>
+      {lecture.erreur && <p className="erreur">{lecture.erreur}</p>}
+      {lecture.ok && <p className="info">{lecture.ok}</p>}
+    </form>
     <form onSubmit={valider} className="pile">
       <label>Nom<input required value={v.nom} onChange={maj('nom')} /></label>
       <label>Rayon
@@ -81,5 +118,6 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       {erreur && <p className="erreur">{erreur}</p>}
       <button className="principal">{ingredient ? 'Enregistrer' : 'Ajouter au catalogue'}</button>
     </form>
+    </div>
   );
 }

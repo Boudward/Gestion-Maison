@@ -8,6 +8,13 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.2.0] – 2026-11-29
+
+- **Ordre des rayons** : une croix retire d'un magasin un rayon qu'il n'a pas (ex. surgelés chez Grand Frais). Les rayons retirés restent disponibles en un geste (« ＋ Surgelés ») et leurs produits s'affichent en fin de liste. Un nouveau magasin reçoit tous les rayons.
+- Les ingrédients du catalogue s'appellent désormais **produits** (« Catalogue de produits », « Nouveau produit »).
+- **Nouveau produit depuis le lien d'une enseigne** : coller l'adresse de la page produit (Carrefour, Leclerc, Grand Frais…) remplit la fiche : nom sans marque ni contenance, contenance et libellé (« 1 kg », « 20 cl », « lot de 4 × 125 g »), rayon proposé. Tout reste modifiable avant l'enregistrement. Certains sites refusent la lecture automatique : un message l'indique.
+- Fonction d'import : lecture des pages produit et message clair quand un site bloque la lecture. **À redéployer dans Supabase.**
+
 ## [1.1.1] – 2026-11-29
 
 - Fonction d'import compatible avec les nouvelles clés Supabase : elle se déploie avec « Verify JWT » désactivé et vérifie elle-même que l'utilisateur est connecté. **À redéployer dans Supabase.**

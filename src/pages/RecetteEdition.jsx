@@ -131,7 +131,7 @@ export default function RecetteEdition({ id }) {
 
       <section className="carte pile">
         <h2>Ingrédients <span className="discret">pour {recette.portions} personnes</span></h2>
-        {aRelier > 0 && <p className="info">{aRelier} ingrédient{aRelier > 1 ? 's' : ''} à relier au catalogue pour bien tomber dans le bon rayon.</p>}
+        {aRelier > 0 && <p className="info">{aRelier} ingrédient{aRelier > 1 ? 's' : ''} à relier à un produit du catalogue pour bien tomber dans le bon rayon.</p>}
         <ul className="lignes-ingredients">
           {lignes.map((l, i) => (
             <li key={i} className={l.ingredient_id ? '' : 'a-relier'}>
@@ -142,10 +142,10 @@ export default function RecetteEdition({ id }) {
                   <option value="">pièce(s)</option>
                   {Object.entries(LIBELLES_UNITES).map(([code, lib]) => <option key={code} value={code}>{lib}</option>)}
                 </select>
-                <select className="grandit" aria-label="Ingrédient du catalogue" value={l.ingredient_id ?? ''}
+                <select className="grandit" aria-label="Produit du catalogue" value={l.ingredient_id ?? ''}
                   onChange={(e) => (e.target.value === '__nouveau' ? setCreation(i) : majLigne(i, { ingredient_id: e.target.value || null }))}>
                   <option value="">— à relier —</option>
-                  <option value="__nouveau">＋ Nouvel ingrédient…</option>
+                  <option value="__nouveau">＋ Nouveau produit…</option>
                   {parRayon.map((c) => (
                     <optgroup key={c.id} label={c.nom}>
                       {c.items.map((ing) => <option key={ing.id} value={ing.id}>{ing.nom}</option>)}
@@ -179,7 +179,7 @@ export default function RecetteEdition({ id }) {
       <button type="button" className="lien danger" onClick={supprimer}>Supprimer cette recette</button>
 
       {creation !== null && (
-        <Feuille titre="Nouvel ingrédient" onFermer={() => setCreation(null)}>
+        <Feuille titre="Nouveau produit" onFermer={() => setCreation(null)}>
           <FormIngredient
             nomInitial={analyserLigne(lignes[creation]?.texte_original).nom}
             onTermine={(ing) => { majLigne(creation, { ingredient_id: ing.id }); setCreation(null); }}
