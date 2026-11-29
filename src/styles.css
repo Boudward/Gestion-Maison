@@ -173,24 +173,46 @@ textarea { resize: vertical; }
 .etoile-ess { border: none; background: none; color: var(--doux); font-size: 1.2rem; }
 .etoile-ess.oui { color: var(--orange); }
 
-/* Impression A4 */
+/* Impression A4 : lisible à bout de bras, au chariot */
 .impression { padding: 1rem; }
 .barre-impression { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
-.feuille-a4 { background: #fff; color: #000; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 12mm; box-shadow: 0 2px 12px rgb(0 0 0 / 0.15); font-size: 10.5pt; }
-.feuille-a4 header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #000; padding-bottom: 2mm; margin-bottom: 4mm; }
-.feuille-a4 h1 { font-size: 15pt; }
-.colonnes { column-count: 2; column-gap: 10mm; }
-.rayon-imprime { break-inside: avoid; margin-bottom: 4mm; }
-.rayon-imprime h2 { font-size: 10.5pt; text-transform: uppercase; border-bottom: 1px solid #999; padding-bottom: 1mm; margin-bottom: 1.5mm; }
+.feuille-a4 {
+  background: #fff; color: #111; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 11mm 12mm;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.15); font-size: 11.5pt; line-height: 1.25;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.feuille-a4 header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5px solid #111; padding-bottom: 3mm; margin-bottom: 5mm; }
+.feuille-a4 h1 { font-size: 20pt; letter-spacing: -0.01em; }
+.feuille-a4 header p { font-size: 11pt; color: #444; margin-top: 1mm; }
+.feuille-a4 .entete-droite { display: flex; flex-direction: column; align-items: flex-end; font-size: 11pt; gap: 1mm; }
+.feuille-a4 .entete-droite strong { font-size: 13pt; }
+.feuille-a4 .entete-droite span { color: #444; }
+.colonnes { column-count: 2; column-gap: 9mm; column-rule: 0.4pt solid #ccc; }
+.rayon-imprime { break-inside: avoid; margin-bottom: 5mm; }
+.rayon-imprime h2 {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10.5pt; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800;
+  background: #e9ece9; border-left: 3.5pt solid #2f6f4f; padding: 1.6mm 2.5mm; margin-bottom: 1.5mm;
+}
+.rayon-imprime h2 span { font-weight: 600; color: #555; letter-spacing: 0; }
 .rayon-imprime ul { list-style: none; padding: 0; margin: 0; }
-.rayon-imprime li { display: flex; align-items: center; gap: 2.5mm; padding: 0.9mm 0; }
-.case-imprimee { width: 4mm; height: 4mm; border: 1.2px solid #000; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 8pt; }
-.rayon-imprime .libelle { flex: 1; font-weight: 400; }
-.rayon-imprime .quantite { color: #000; font-weight: 600; font-size: 9.5pt; }
-.menu-imprime { width: 100%; border-collapse: collapse; margin-top: 6mm; font-size: 8.5pt; table-layout: fixed; break-inside: avoid; }
-.menu-imprime th, .menu-imprime td { border: 1px solid #999; padding: 1.5mm; vertical-align: top; text-align: left; }
-.menu-imprime thead th { text-transform: capitalize; background: #f0f0f0; }
-.menu-imprime tbody th { width: 12mm; text-transform: capitalize; }
+.rayon-imprime li { display: flex; align-items: flex-start; gap: 3mm; padding: 1.7mm 1mm; border-bottom: 0.4pt solid #ddd; break-inside: avoid; }
+.rayon-imprime li:last-child { border-bottom: none; }
+.case-imprimee { width: 4.8mm; height: 4.8mm; border: 1.4pt solid #111; border-radius: 1mm; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 9pt; margin-top: 0.3mm; }
+.texte-article { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ligne-article { display: flex; align-items: baseline; gap: 1.5mm; }
+.rayon-imprime .libelle { font-weight: 600; font-size: 12pt; }
+.pointilles { flex: 1; border-bottom: 1pt dotted #999; transform: translateY(-1mm); min-width: 4mm; }
+.rayon-imprime .quantite { color: #111; font-weight: 500; font-size: 11pt; white-space: nowrap; text-align: right; max-width: none; }
+.recettes-article { font-size: 8.5pt; color: #666; margin-top: 0.5mm; }
+.rayon-imprime li.deja-pris .libelle, .rayon-imprime li.deja-pris .quantite { text-decoration: line-through; color: #888; }
+.a-ajouter .ligne-vide { flex: 1; border-bottom: 0.6pt solid #bbb; height: 5mm; }
+.a-ajouter li { border-bottom: none; }
+.menu-imprime { width: 100%; border-collapse: collapse; margin-top: 4mm; font-size: 9.5pt; table-layout: fixed; break-inside: avoid; }
+.menu-imprime th, .menu-imprime td { border: 0.6pt solid #999; padding: 2mm 1.8mm; vertical-align: top; text-align: left; line-height: 1.25; }
+.menu-imprime thead th { text-transform: capitalize; background: #e9ece9; font-size: 10pt; }
+.menu-imprime tbody th { width: 13mm; text-transform: capitalize; background: #f5f6f5; }
+.menu-imprime td { height: 12mm; }
 
 @page { size: A4; margin: 0; }
 @media print {

@@ -12,6 +12,7 @@ export default function Impression({ semaine: semaineParam }) {
   const [donnees, setDonnees] = useState(null);
   const [avecMenu, setAvecMenu] = useState(true);
   const [avecCoches, setAvecCoches] = useState(false);
+  const [avecRecettes, setAvecRecettes] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -61,13 +62,24 @@ export default function Impression({ semaine: semaineParam }) {
         <a href={`#/courses?semaine=${semaine}`} className="bouton">‹ Retour</a>
         <label className="case"><input type="checkbox" checked={avecMenu} onChange={(e) => setAvecMenu(e.target.checked)} /> Menu en bas de page</label>
         <label className="case"><input type="checkbox" checked={avecCoches} onChange={(e) => setAvecCoches(e.target.checked)} /> Inclure les articles déjà cochés</label>
+        <label className="case"><input type="checkbox" checked={avecRecettes} onChange={(e) => setAvecRecettes(e.target.checked)} /> Afficher les recettes concernées</label>
         <button type="button" className="principal" onClick={() => window.print()}>🖨️ Imprimer</button>
       </div>
 
       <article className="feuille-a4">
         <header>
-          <h1>Courses · {(donnees.liste?.nb_semaines ?? 1) > 1 ? `${donnees.liste.nb_semaines} semaines, ` : 'semaine '}{(donnees.liste?.nb_semaines ?? 1) > 1 ? periodeListe(semaine, donnees.liste.nb_semaines) : libelleSemaine(depuisIso(semaine))}</h1>
-          <span>{magasins.find((m) => m.id === magasinId)?.nom}</span>
+          <div>
+            <h1>Liste de courses</h1>
+            <p>
+              {(donnees.liste?.nb_semaines ?? 1) > 1
+                ? `${donnees.liste.nb_semaines} semaines, ${periodeListe(semaine, donnees.liste.nb_semaines)}`
+                : `Semaine ${libelleSemaine(depuisIso(semaine))}`}
+            </p>
+          </div>
+          <div className="entete-droite">
+            <strong>{magasins.find((m) => m.id === magasinId)?.nom}</strong>
+            <span>{groupes.reduce((n, g) => n + g.items.length, 0)} articles</span>
+          </div>
         </header>
 
         {!donnees.liste && <p>Aucune liste pour cette semaine : génère-la d'abord depuis l'écran Courses.</p>}
@@ -75,18 +87,32 @@ export default function Impression({ semaine: semaineParam }) {
         <div className="colonnes">
           {groupes.map((g) => (
             <section key={g.id} className="rayon-imprime">
-              <h2>{g.nom}</h2>
+              <h2>{g.nom}<span>{g.items.length}</span></h2>
               <ul>
                 {g.items.map((a) => (
-                  <li key={a.id}>
+                  <li key={a.id} className={a.coche ? 'deja-pris' : ''}>
                     <span className="case-imprimee">{a.coche ? '✓' : ''}</span>
-                    <span className="libelle">{a.libelle}</span>
-                    {a.quantite_texte && <span className="quantite">{a.quantite_texte}</span>}
+                    <span className="texte-article">
+                      <span className="ligne-article">
+                        <span className="libelle">{a.libelle}</span>
+                        <span className="pointilles" />
+                        {a.quantite_texte && <span className="quantite">{a.quantite_texte}</span>}
+                      </span>
+                      {avecRecettes && a.detail && <span className="recettes-article">{a.detail}</span>}
+                    </span>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
+          <section className="rayon-imprime a-ajouter">
+            <h2>À ajouter</h2>
+            <ul>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <li key={n}><span className="case-imprimee" /><span className="ligne-vide" /></li>
+              ))}
+            </ul>
+          </section>
         </div>
 
         {avecMenu && Array.from({ length: donnees.liste?.nb_semaines ?? 1 }, (_, n) => ajouterJours(depuisIso(semaine), 7 * n)).map((debut) => (

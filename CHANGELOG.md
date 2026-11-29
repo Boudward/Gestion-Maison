@@ -8,6 +8,17 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.7.1] – 2026-11-29
+
+- **Liste de courses A4 plus lisible** :
+  - texte plus grand (12 pt) et noms des produits en gras ;
+  - pointillés qui relient chaque produit à sa quantité ;
+  - bandeaux de rayon contrastés avec le nombre d'articles ;
+  - cases à cocher plus grandes, lignes séparées.
+- En-tête avec le magasin, la période et le nombre d'articles. Rubrique « À ajouter » avec 5 lignes vides pour les ajouts à la main.
+- Menu de la semaine en bas de page plus aéré.
+- Option « Afficher les recettes concernées » sous chaque produit.
+
 ## [1.7.0] – 2026-11-29
 
 - **Courses : boutons ＋ et −** sur chaque article. Le pas suit le produit : un conditionnement (paquet, brique, botte…), une pièce, ou 50 g / 50 ml en vrac (100 au-delà du kilo). Une quantité modifiée porte un ✎ et reste telle quelle quand la liste est mise à jour depuis le menu. L'impression et la copie pour le drive reprennent les quantités modifiées.
