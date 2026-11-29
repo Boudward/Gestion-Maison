@@ -8,6 +8,10 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.0.3] – 2026-11-29
+
+- Connexion à un nouveau projet Supabase (adresse et clé publique mises à jour dans `src/config.js`).
+
 ## [1.0.2] – 2026-11-29
 
 - Adresse et clé publique Supabase du projet regroupées dans `src/config.js`. Les variables GitHub et le fichier `.env` ne sont plus nécessaires.
