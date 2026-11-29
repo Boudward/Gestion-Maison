@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleCourt, libelleSemaine, lundi, nomJour } from '../lib/dates.js';
+import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleCourt, lundi, nomJour, semaineParDefaut } from '../lib/dates.js';
+import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import Feuille from '../components/Feuille.jsx';
 import Etoiles from '../components/Etoiles.jsx';
 
@@ -17,7 +18,7 @@ const ETATS = {
 
 export default function Menu({ semaine }) {
   const { foyer } = useFoyer();
-  const debut = semaine ? lundi(depuisIso(semaine)) : lundi();
+  const debut = semaine ? lundi(depuisIso(semaine)) : semaineParDefaut();
   const debutIso = iso(debut);
   const jours = useMemo(() => joursDeLaSemaine(debut), [debutIso]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -113,13 +114,9 @@ export default function Menu({ semaine }) {
   return (
     <>
       <header className="entete">
-        <button type="button" className="discret" onClick={() => aller(`menu?semaine=${iso(ajouterJours(debut, -7))}`)} aria-label="Semaine précédente">‹</button>
-        <div>
-          <h1>Menu</h1>
-          <p className="discret">Semaine {libelleSemaine(debut)}</p>
-        </div>
-        <button type="button" className="discret" onClick={() => aller(`menu?semaine=${iso(ajouterJours(debut, 7))}`)} aria-label="Semaine suivante">›</button>
+        <h1>Menu</h1>
       </header>
+      <ChoixSemaine debut={debut} page="menu" />
 
       {erreur && <p className="erreur" onClick={() => setErreur(null)}>{erreur}</p>}
 

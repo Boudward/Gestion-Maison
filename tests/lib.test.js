@@ -90,3 +90,10 @@ test('liste de courses de la semaine', () => {
   assert.equal(libre.categorie_id, 'autres');
   assert.equal(articles.length, 5);
 });
+
+test('semaine affichée par défaut', async () => {
+  const { semaineParDefaut, iso } = await import('../src/lib/dates.js');
+  assert.equal(iso(semaineParDefaut(new Date(2026, 10, 27))), '2026-11-23'); // vendredi -> semaine en cours
+  assert.equal(iso(semaineParDefaut(new Date(2026, 10, 28))), '2026-11-30'); // samedi -> semaine prochaine
+  assert.equal(iso(semaineParDefaut(new Date(2026, 10, 29))), '2026-11-30'); // dimanche -> semaine prochaine
+});

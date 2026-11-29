@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
-import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleSemaine, lundi, nomJour } from '../lib/dates.js';
+import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleSemaine, lundi, nomJour, semaineParDefaut } from '../lib/dates.js';
 import { grouperParRayon } from '../lib/courses.js';
 
 export default function Impression({ semaine: semaineParam }) {
   const { foyer, categories, magasins, magasinParDefaut, ordreMagasin } = useFoyer();
-  const semaine = iso(semaineParam ? lundi(depuisIso(semaineParam)) : lundi());
+  const semaine = iso(semaineParam ? lundi(depuisIso(semaineParam)) : semaineParDefaut());
   const [donnees, setDonnees] = useState(null);
   const [avecMenu, setAvecMenu] = useState(true);
   const [avecCoches, setAvecCoches] = useState(false);

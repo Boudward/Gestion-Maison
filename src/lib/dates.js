@@ -19,6 +19,11 @@ export function lundi(d = new Date()) {
   return r;
 }
 
+// Semaine affichée par défaut : la semaine prochaine dès le samedi (on planifie le week-end)
+export function semaineParDefaut(d = new Date()) {
+  return estWeekend(d) ? lundi(ajouterJours(d, 2)) : lundi(d);
+}
+
 export function ajouterJours(d, n) {
   const r = new Date(d);
   r.setDate(r.getDate() + n);

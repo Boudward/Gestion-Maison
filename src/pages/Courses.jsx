@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { ajouterJours, depuisIso, iso, libelleSemaine, lundi } from '../lib/dates.js';
+import { ajouterJours, depuisIso, iso, lundi, semaineParDefaut } from '../lib/dates.js';
+import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import { calculerArticles, grouperParRayon } from '../lib/courses.js';
 import { rapprocher } from '../lib/analyse.js';
 
@@ -48,7 +49,7 @@ export async function genererListe({ foyer, ingredients, idAutres, semaine, maga
 
 export default function Courses({ semaine: semaineParam }) {
   const { foyer, ingredients, categories, magasins, magasinParDefaut, ordreMagasin, idAutres, session } = useFoyer();
-  const semaine = iso(semaineParam ? lundi(depuisIso(semaineParam)) : lundi());
+  const semaine = iso(semaineParam ? lundi(depuisIso(semaineParam)) : semaineParDefaut());
   const [liste, setListe] = useState(undefined);
   const [articles, setArticles] = useState([]);
   const [preparation, setPreparation] = useState(false);
@@ -137,13 +138,9 @@ export default function Courses({ semaine: semaineParam }) {
   return (
     <>
       <header className="entete">
-        <button type="button" className="discret" onClick={() => aller(`courses?semaine=${iso(ajouterJours(depuisIso(semaine), -7))}`)} aria-label="Semaine précédente">‹</button>
-        <div>
-          <h1>Courses</h1>
-          <p className="discret">Semaine {libelleSemaine(depuisIso(semaine))}</p>
-        </div>
-        <button type="button" className="discret" onClick={() => aller(`courses?semaine=${iso(ajouterJours(depuisIso(semaine), 7))}`)} aria-label="Semaine suivante">›</button>
+        <h1>Courses</h1>
       </header>
+      <ChoixSemaine debut={depuisIso(semaine)} page="courses" />
 
       {message && <p className={message.erreur ? 'erreur' : 'info'} onClick={() => setMessage(null)}>{message.erreur ?? message.ok}</p>}
 

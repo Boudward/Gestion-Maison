@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.0.5] – 2026-11-29
+
+- Choix de la semaine plus visible dans Menu et Courses : grandes flèches précédente / suivante et raccourcis « Cette semaine », « Semaine prochaine » et les 2 suivantes.
+- Le samedi et le dimanche, l'appli ouvre directement la semaine prochaine.
+
 ## [1.0.4] – 2026-11-29
 
 - Le lien de l'e-mail de confirmation de compte ramène sur la page de l'appli au lieu de `localhost`.
