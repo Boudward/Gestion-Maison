@@ -14,7 +14,12 @@ export default function Connexion() {
     setMessage(null);
     const { error, data } = mode === 'connexion'
       ? await supabase.auth.signInWithPassword({ email, password: motDePasse })
-      : await supabase.auth.signUp({ email, password: motDePasse });
+      : await supabase.auth.signUp({
+        email,
+        password: motDePasse,
+        // Le lien de confirmation ramène sur la page actuelle (GitHub Pages), pas sur localhost
+        options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` },
+      });
     setEnvoi(false);
     if (error) setMessage({ erreur: true, texte: error.message });
     else if (mode === 'inscription' && !data.session) {

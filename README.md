@@ -21,7 +21,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.0.3"
+   git commit -m "v1.0.4"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main
@@ -32,7 +32,12 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
 
 ### 3. Relier Supabase à la page
 
-Dans Supabase (**Authentication > URL Configuration**), mets l'adresse GitHub Pages comme **Site URL**. Les e-mails de confirmation de compte renverront ainsi vers ta page.
+Dans Supabase (**Authentication > URL Configuration**) :
+
+- **Site URL** : `https://<toi>.github.io/<dépôt>/`
+- **Redirect URLs** : ajoute la même adresse, suivie de `**` (ex. `https://<toi>.github.io/<dépôt>/**`).
+
+Sans ce réglage, le lien de l'e-mail de confirmation pointe vers `localhost` et ne fonctionne pas.
 
 ### 4. Sur les téléphones
 
