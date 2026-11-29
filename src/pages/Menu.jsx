@@ -6,6 +6,7 @@ import { ajouterJours, depuisIso, estWeekend, iso, joursDeLaSemaine, libelleCour
 import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import Feuille from '../components/Feuille.jsx';
 import Etoiles from '../components/Etoiles.jsx';
+import ImportJow from '../components/ImportJow.jsx';
 
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
@@ -26,6 +27,7 @@ export default function Menu({ semaine }) {
   const [recettes, setRecettes] = useState([]);
   const [ouvert, setOuvert] = useState(null); // { date, creneau }
   const [erreur, setErreur] = useState(null);
+  const [info, setInfo] = useState(null);
 
   const charger = useCallback(async () => {
     const [r, rec] = await Promise.all([
@@ -119,6 +121,12 @@ export default function Menu({ semaine }) {
       <ChoixSemaine debut={debut} page="menu" />
 
       {erreur && <p className="erreur" onClick={() => setErreur(null)}>{erreur}</p>}
+      {info && (
+        <p className="info" onClick={() => setInfo(null)}>
+          « {info.recette.titre} » ajoutée au menu.
+          {info.nbARelier > 0 && <> {info.nbARelier} ingrédient{info.nbARelier > 1 ? 's' : ''} à relier au catalogue : <a href={`#/recette/${info.recette.id}`}>vérifier la recette</a>.</>}
+        </p>
+      )}
 
       <div className="grille-semaine">
         {jours.map((jour) => (
@@ -174,13 +182,14 @@ export default function Menu({ semaine }) {
             }
           }}
           onFermer={() => setOuvert(null)}
+          onInfo={setInfo}
         />
       )}
     </>
   );
 }
 
-function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, onEnregistrer, onCuisine, onFermer }) {
+function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, onEnregistrer, onCuisine, onFermer, onInfo }) {
   const [vue, setVue] = useState(slot.etat === 'vide' ? 'choisir' : 'resume');
   const [recherche, setRecherche] = useState('');
   const rec = slot.recette_id ? recetteParId.get(slot.recette_id) : null;
@@ -236,6 +245,11 @@ function EditionCreneau({ slot, recettes, recetteParId, repasSemaine, onEnregist
             <button type="button" onClick={() => choisir({ etat: 'absent' })}>— Absents</button>
             {slot.etat !== 'vide' && <button type="button" onClick={() => choisir({ etat: 'vide' })}>Vider</button>}
           </div>
+          <ImportJow onImportee={async (recette, nbARelier) => {
+            await choisir({ etat: 'recette', recette_id: recette.id, cuisine: false });
+            onInfo({ recette, nbARelier });
+          }} />
+          <h3>Ou dans nos recettes</h3>
           <input type="search" placeholder="Chercher une recette…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
           <ul className="liste-choix">
             {liste.map((r) => (

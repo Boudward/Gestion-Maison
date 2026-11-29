@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { creerRecette, lignesIngredients, lireRecetteEnLigne } from '../recettes.js';
+import { creerRecette, importerDepuisUrl } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
 
 const FILTRES = [
@@ -29,13 +29,12 @@ export default function Recettes() {
     e.preventDefault();
     setImport({ enCours: true });
     try {
-      const { recette, erreur, partiel } = await lireRecetteEnLigne(url.trim());
+      const { recette, erreur, partiel } = await importerDepuisUrl(foyer.id, url, ingredients);
       if (erreur) {
-        setImport({ erreur, partiel: partiel ?? { url_source: url.trim() } });
+        setImport({ erreur, partiel });
         return;
       }
-      const cree = await creerRecette(foyer.id, recette, lignesIngredients(recette.ingredients, ingredients));
-      aller(`recette/${cree.id}?import=1`);
+      aller(`recette/${recette.id}`);
     } catch (err) {
       setImport({ erreur: err.message });
     }
@@ -59,7 +58,7 @@ export default function Recettes() {
 
       <form onSubmit={importer} className="carte pile">
         <label>Importer depuis Jow, Marmiton…
-          <input type="url" required placeholder="Colle l'adresse de la recette" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input required placeholder="Colle l'adresse de la recette" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
         <div className="ligne">
           <button className="principal" disabled={import_.enCours}>{import_.enCours ? 'Import…' : 'Importer'}</button>

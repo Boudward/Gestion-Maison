@@ -125,3 +125,8 @@ export function rapprocher(texte, ingredients) {
   }
   return meilleur;
 }
+
+// Extrait la première adresse web d'un texte collé ("Découvre cette recette… https://jow.fr/…")
+export function extraireUrl(texte) {
+  return String(texte ?? '').match(/https?:\/\/[^\s"'<>]+/i)?.[0] ?? null;
+}

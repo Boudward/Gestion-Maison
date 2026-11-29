@@ -8,6 +8,13 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.1.0] – 2026-11-29
+
+- **Ajout d'une recette Jow directement sur un repas** : depuis le créneau, « Ouvrir Jow », copier le lien de la recette, puis « Coller et ajouter au repas ». La recette est importée dans la bibliothèque et placée sur le repas en un geste. Le lien peut aussi être collé à la main, et fonctionne pour les autres sites de recettes.
+- Le texte partagé par Jow (« Découvre cette recette… https://… ») est accepté tel quel : l'adresse est retrouvée automatiquement.
+- Plus de doublons : une recette déjà importée depuis la même adresse est réutilisée.
+- Après l'ajout, un message signale les ingrédients à relier au catalogue, avec un lien vers la recette.
+
 ## [1.0.5] – 2026-11-29
 
 - Choix de la semaine plus visible dans Menu et Courses : grandes flèches précédente / suivante et raccourcis « Cette semaine », « Semaine prochaine » et les 2 suivantes.

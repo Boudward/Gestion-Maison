@@ -207,3 +207,8 @@ textarea { resize: vertical; }
 .choix-semaine { display: flex; flex-direction: column; gap: 0.5rem; }
 .navigation-semaine { flex-wrap: nowrap; }
 .navigation-semaine button { width: 48px; font-size: 1.4rem; flex: none; }
+
+/* Ajout d'une recette Jow depuis un repas */
+.import-jow { background: var(--vert-clair); border-radius: var(--rayon); padding: 0.8rem; }
+.etapes-jow { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.etapes-jow .bouton, .etapes-jow button { width: 100%; }

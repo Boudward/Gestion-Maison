@@ -97,3 +97,10 @@ test('semaine affichée par défaut', async () => {
   assert.equal(iso(semaineParDefaut(new Date(2026, 10, 28))), '2026-11-30'); // samedi -> semaine prochaine
   assert.equal(iso(semaineParDefaut(new Date(2026, 10, 29))), '2026-11-30'); // dimanche -> semaine prochaine
 });
+
+test('lien collé depuis Jow', async () => {
+  const { extraireUrl } = await import('../src/lib/analyse.js');
+  assert.equal(extraireUrl('Découvre cette recette sur Jow : https://jow.fr/recipes/gratin-abc123 Bon appétit'), 'https://jow.fr/recipes/gratin-abc123');
+  assert.equal(extraireUrl('https://www.marmiton.org/recettes/quiche.aspx'), 'https://www.marmiton.org/recettes/quiche.aspx');
+  assert.equal(extraireUrl('pas de lien'), null);
+});

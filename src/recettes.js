@@ -1,6 +1,6 @@
 // Import d'une recette depuis une adresse web, puis enregistrement
 import { supabase, verifier } from './supabase.js';
-import { analyserLigne, rapprocher } from './lib/analyse.js';
+import { analyserLigne, extraireUrl, rapprocher } from './lib/analyse.js';
 
 // Appelle la fonction serveur "import-recette"
 export async function lireRecetteEnLigne(url) {
@@ -40,4 +40,21 @@ export async function creerRecette(foyerId, recette, lignes) {
     ));
   }
   return cree;
+}
+
+// Importe une recette depuis son adresse, sans doublon si elle est déjà dans la bibliothèque.
+// Renvoie { recette, existante, nbARelier } ou { erreur, partiel }
+export async function importerDepuisUrl(foyerId, texteOuUrl, catalogue) {
+  const url = extraireUrl(texteOuUrl);
+  if (!url) return { erreur: "Aucune adresse web trouvée dans le texte collé." };
+
+  const deja = verifier(await supabase.from('recettes').select('*').eq('foyer_id', foyerId).eq('url_source', url).limit(1));
+  if (deja.length) return { recette: deja[0], existante: true, nbARelier: 0 };
+
+  const { recette, erreur, partiel } = await lireRecetteEnLigne(url);
+  if (erreur) return { erreur, partiel: partiel ?? { url_source: url } };
+  const lignes = lignesIngredients(recette.ingredients ?? [], catalogue);
+  // L'adresse collée sert de référence pour éviter les doublons
+  const cree = await creerRecette(foyerId, { ...recette, url_source: url }, lignes);
+  return { recette: cree, existante: false, nbARelier: lignes.filter((l) => !l.ingredient_id).length };
 }
