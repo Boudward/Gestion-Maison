@@ -21,7 +21,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    - `20261130200000_v1_10_0_restes.sql` : restes (« à table » et « cuisiné pour ») ;
    - `20261130300000_v1_11_0_semaines_courses.sql` : choix libre des semaines d'une liste de courses ;
    - `20261130400000_v1_12_0_essentiels_a_verifier.sql` : essentiels « à vérifier ».
-   - `20261130500000_v1_13_0_cadrage_photo.sql` : cadrage « à vérifier ».
+   - `20261130500000_v1_13_0_cadrage_photo.sql` : cadrage de la photo des recettes.
 3. Dans **Authentication > Sign In / Providers**, laisse **Email** activé. Pour aller plus vite entre vous deux, tu peux désactiver « Confirm email ».
 4. Déploie la fonction d'import de recettes. Le plus simple passe par le site : **Edge Functions > Deploy a new function > Via Editor**, nom `import-recette`, puis colle le contenu de `supabase/functions/import-recette/index.ts` et clique sur **Deploy**. Ouvre ensuite la fonction, onglet **Details** (ou **Settings**), et **désactive « Verify JWT »** puis enregistre : la fonction vérifie elle-même que l'utilisateur est connecté.
    Autre possibilité, en ligne de commande : `npx supabase login`, `npx supabase link --project-ref <ref>`, puis `npx supabase functions deploy import-recette`.
