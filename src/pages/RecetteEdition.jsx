@@ -149,6 +149,7 @@ export default function RecetteEdition({ id }) {
           ? <PhotoRecette url={recette.image_url} cadrage={recadrage ?? recette.cadrage} className="photo" chargement="eager"
               onCadrage={recadrage ? setRecadrage : undefined} />
           : <div className="photo photo-vide">Pas de photo</div>}
+        {recadrage && !recadrage.entier && <span className="aide-recadrage">Glisse la photo pour la cadrer</span>}
         {!recadrage && (
           <div className="boutons-photo">
             {recette.image_url && (
@@ -165,26 +166,20 @@ export default function RecetteEdition({ id }) {
         )}
       </div>
       {recadrage && (
-        <div className="carte pile recadrage">
-          <p className="discret">{recadrage.entier ? 'La photo est affichée en entier, sans rien couper.' : 'Fais glisser la photo pour choisir la partie visible.'}</p>
-          <label className={recadrage.entier ? 'zoom inactif' : 'zoom'}>Zoom
-            <input type="range" min="1" max="2.5" step="0.05" value={recadrage.zoom} disabled={recadrage.entier}
-              onChange={(e) => setRecadrage({ ...recadrage, zoom: Number(e.target.value) })} />
-            <span className="discret">{Math.round(recadrage.zoom * 100)} %</span>
-          </label>
-          <div className="ligne">
-            <button type="button" className={recadrage.entier ? 'puce active' : 'puce'} onClick={() => setRecadrage({ ...recadrage, entier: !recadrage.entier })}>Photo entière</button>
-            <button type="button" className="lien" onClick={() => setRecadrage({ ...CADRAGE_DEFAUT })}>Recentrer</button>
-          </div>
-          <div className="ligne">
-            <button type="button" className="principal" onClick={async () => {
-              const c = recadrage;
-              const defaut = !c.entier && c.zoom === 1 && c.x === 50 && c.y === 50;
-              setRecadrage(null);
-              await basculer('cadrage', defaut ? null : c);
-            }}>OK</button>
-            <button type="button" className="lien" onClick={() => setRecadrage(null)}>Annuler</button>
-          </div>
+        <div className="barre-recadrage">
+          <input type="range" min="1" max="2.5" step="0.05" value={recadrage.zoom} disabled={recadrage.entier}
+            aria-label="Zoom" title={`Zoom ${Math.round(recadrage.zoom * 100)} %`}
+            onChange={(e) => setRecadrage({ ...recadrage, zoom: Number(e.target.value) })} />
+          <button type="button" className={recadrage.entier ? 'puce active' : 'puce'} title="Afficher la photo en entier, sans rien couper"
+            onClick={() => setRecadrage({ ...recadrage, entier: !recadrage.entier })}>Entière</button>
+          <button type="button" className="icone" title="Recentrer" aria-label="Recentrer" onClick={() => setRecadrage({ ...CADRAGE_DEFAUT })}>↺</button>
+          <button type="button" className="principal" onClick={async () => {
+            const c = recadrage;
+            const defaut = !c.entier && c.zoom === 1 && c.x === 50 && c.y === 50;
+            setRecadrage(null);
+            await basculer('cadrage', defaut ? null : c);
+          }}>OK</button>
+          <button type="button" className="icone" title="Annuler" aria-label="Annuler" onClick={() => setRecadrage(null)}>✕</button>
         </div>
       )}
       {image && (
