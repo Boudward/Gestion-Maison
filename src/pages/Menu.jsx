@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PhotoRecette from '../components/PhotoRecette.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
@@ -47,7 +48,7 @@ export default function Menu({ semaine }) {
     const [r, rec, compo] = await Promise.all([
       supabase.from('repas').select('*').eq('foyer_id', foyer.id)
         .gte('date', debutIso).lte('date', iso(ajouterJours(debut, 6))),
-      supabase.from('recettes').select('id, titre, image_url, portions, indivisible, categories, note, favori, nb_realisations, derniere_realisation')
+      supabase.from('recettes').select('id, titre, image_url, cadrage, portions, indivisible, categories, note, favori, nb_realisations, derniere_realisation')
         .eq('foyer_id', foyer.id),
       supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
@@ -575,7 +576,7 @@ function EditionCreneau({
             {liste.map((r) => (
               <li key={r.id}>
                 <button type="button" onClick={() => ajouter(r.id)}>
-                  {r.image_url ? <img src={r.image_url} alt="" /> : <span className="vignette" />}
+                  {r.image_url ? <PhotoRecette url={r.image_url} cadrage={r.cadrage} className="vignette" /> : <span className="vignette" />}
                   <span className="grandit">
                     {r.favori ? '♥ ' : ''}{r.titre}
                     {(r.hors.length > 0 || r.saisonniere) && (

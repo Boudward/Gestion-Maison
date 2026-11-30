@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## 1.13.0 — 2026-11-30
+- Photo d'une recette : recadrage. Nouveau bouton discret à côté de ⟳ : on fait glisser la photo pour choisir la partie visible, curseur de zoom (100 à 250 %), option « Photo entière » (rien n'est coupé), « Recentrer ».
+- Le cadrage s'applique aussi aux vignettes (liste des recettes, choix d'une recette dans le menu). Remplacer ou retirer la photo remet le cadrage au centre.
+- SQL : colonne `recettes.cadrage` (migration `20261130500000_v1_13_0_cadrage_photo.sql`).
+
 ## 1.12.5 — 2026-11-30
 - Photo d'une recette : bouton de remplacement discret (flèche ⟳ blanche, sans couleur bleue ni cercle).
 

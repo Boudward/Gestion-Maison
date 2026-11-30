@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import PhotoRecette, { CADRAGE_DEFAUT } from '../components/PhotoRecette.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
@@ -21,6 +22,7 @@ export default function RecetteEdition({ id }) {
   const [creation, setCreation] = useState(null); // index de la ligne qui attend un nouvel ingrédient
   const [choixLigne, setChoixLigne] = useState(null); // index de la ligne dont on choisit le produit
   const [image, setImage] = useState(null); // remplacement de la photo : { lien, erreur }
+  const [recadrage, setRecadrage] = useState(null); // cadrage en cours de réglage
   const [etat, setEtat] = useState(null);
   const [modifie, setModifie] = useState(false);
 
@@ -125,10 +127,12 @@ export default function RecetteEdition({ id }) {
     aller('recettes');
   }
 
-  async function basculer(cle, valeur) {
-    setRecette({ ...recette, [cle]: valeur });
-    verifier(await supabase.from('recettes').update({ [cle]: valeur }).eq('id', id));
+  async function enregistrer(champs) {
+    setRecette((r) => ({ ...r, ...champs }));
+    verifier(await supabase.from('recettes').update(champs).eq('id', id));
   }
+
+  const basculer = (cle, valeur) => enregistrer({ [cle]: valeur });
 
   return (
     <>
@@ -140,13 +144,49 @@ export default function RecetteEdition({ id }) {
         </button>
       </header>
 
-      <div className="cadre-photo">
+      <div className={recadrage ? 'cadre-photo en-recadrage' : 'cadre-photo'}>
         {recette.image_url
-          ? <img className="photo" src={recette.image_url} alt="" />
+          ? <PhotoRecette url={recette.image_url} cadrage={recadrage ?? recette.cadrage} className="photo" chargement="eager"
+              onCadrage={recadrage ? setRecadrage : undefined} />
           : <div className="photo photo-vide">Pas de photo</div>}
-        <button type="button" className="changer-photo" onClick={() => setImage({ lien: '' })}
-          aria-label="Remplacer la photo" title="Remplacer la photo">⟳</button>
+        {!recadrage && (
+          <div className="boutons-photo">
+            {recette.image_url && (
+              <button type="button" className="bouton-photo" onClick={() => { setImage(null); setRecadrage({ ...CADRAGE_DEFAUT, ...(recette.cadrage ?? {}) }); }}
+                aria-label="Recadrer la photo" title="Recadrer la photo">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" />
+                </svg>
+              </button>
+            )}
+            <button type="button" className="bouton-photo" onClick={() => { setRecadrage(null); setImage({ lien: '' }); }}
+              aria-label="Remplacer la photo" title="Remplacer la photo">⟳</button>
+          </div>
+        )}
       </div>
+      {recadrage && (
+        <div className="carte pile recadrage">
+          <p className="discret">{recadrage.entier ? 'La photo est affichée en entier, sans rien couper.' : 'Fais glisser la photo pour choisir la partie visible.'}</p>
+          <label className={recadrage.entier ? 'zoom inactif' : 'zoom'}>Zoom
+            <input type="range" min="1" max="2.5" step="0.05" value={recadrage.zoom} disabled={recadrage.entier}
+              onChange={(e) => setRecadrage({ ...recadrage, zoom: Number(e.target.value) })} />
+            <span className="discret">{Math.round(recadrage.zoom * 100)} %</span>
+          </label>
+          <div className="ligne">
+            <button type="button" className={recadrage.entier ? 'puce active' : 'puce'} onClick={() => setRecadrage({ ...recadrage, entier: !recadrage.entier })}>Photo entière</button>
+            <button type="button" className="lien" onClick={() => setRecadrage({ ...CADRAGE_DEFAUT })}>Recentrer</button>
+          </div>
+          <div className="ligne">
+            <button type="button" className="principal" onClick={async () => {
+              const c = recadrage;
+              const defaut = !c.entier && c.zoom === 1 && c.x === 50 && c.y === 50;
+              setRecadrage(null);
+              await basculer('cadrage', defaut ? null : c);
+            }}>OK</button>
+            <button type="button" className="lien" onClick={() => setRecadrage(null)}>Annuler</button>
+          </div>
+        </div>
+      )}
       {image && (
         <form className="carte pile" onSubmit={async (e) => {
           e.preventDefault();
@@ -155,7 +195,7 @@ export default function RecetteEdition({ id }) {
           // On vérifie que l'image s'affiche avant de l'enregistrer
           const ok = await new Promise((fin) => { const img = new Image(); img.onload = () => fin(true); img.onerror = () => fin(false); img.src = lien; });
           if (!ok) { setImage({ ...image, erreur: "Cette adresse ne mène pas à une image. Sur la page de l'image : appui long (ou clic droit) › Copier l'adresse de l'image." }); return; }
-          await basculer('image_url', lien);
+          await enregistrer({ image_url: lien, cadrage: null });
           setImage(null);
         }}>
           <label>Nouvelle photo
@@ -166,7 +206,7 @@ export default function RecetteEdition({ id }) {
           <div className="ligne">
             <button className="principal">Remplacer</button>
             <button type="button" className="lien" onClick={() => setImage(null)}>Annuler</button>
-            {recette.image_url && <button type="button" className="lien danger" onClick={async () => { await basculer('image_url', null); setImage(null); }}>Retirer la photo</button>}
+            {recette.image_url && <button type="button" className="lien danger" onClick={async () => { await enregistrer({ image_url: null, cadrage: null }); setImage(null); }}>Retirer la photo</button>}
           </div>
         </form>
       )}

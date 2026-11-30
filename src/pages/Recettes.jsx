@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PhotoRecette from '../components/PhotoRecette.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
@@ -148,7 +149,7 @@ export default function Recettes() {
         {visibles.map((r) => (
           <li key={r.id}>
             <a href={`#/recette/${r.id}`} className="carte-recette">
-              {r.image_url ? <img src={r.image_url} alt="" loading="lazy" /> : <span className="vignette" />}
+              {r.image_url ? <PhotoRecette url={r.image_url} cadrage={r.cadrage} className="image-carte" /> : <span className="vignette" />}
               <span className="titre">{r.favori ? '♥ ' : ''}{r.titre}</span>
               {(r.categories ?? []).length > 0 && (
                 <span className="icones-categories" title={(r.categories ?? []).map((c) => categorie(c)?.libelle).join(', ')}>
