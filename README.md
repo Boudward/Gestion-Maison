@@ -32,7 +32,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.12.2"
+   git commit -m "v1.12.3"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main

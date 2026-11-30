@@ -134,7 +134,7 @@ export default function Recettes() {
         ))}
       </div>
       {categoriesPresentes.length > 0 && (
-        <div className="ligne filtres">
+        <div className="ligne filtres-categories">
           <button type="button" className={!filtreCategorie ? 'puce active' : 'puce'} onClick={() => setFiltreCategorie(null)}>Toutes catégories</button>
           {categoriesPresentes.map((c) => (
             <button key={c.id} type="button" className={filtreCategorie === c.id ? 'puce active' : 'puce'} onClick={() => setFiltreCategorie(filtreCategorie === c.id ? null : c.id)}>

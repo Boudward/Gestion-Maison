@@ -8,6 +8,10 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.12.3] – 2026-11-30
+
+- Recettes : le filtre par catégorie s'affiche sur plusieurs lignes, sans barre de défilement latérale.
+
 ## [1.12.2] – 2026-11-30
 
 - Menu de la semaine : briques de recettes plus larges, grâce à des marges intérieures réduites dans les jours et les repas, et un menu plus large sur ordinateur.
