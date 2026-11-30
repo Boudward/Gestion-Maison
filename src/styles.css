@@ -372,3 +372,14 @@ textarea { resize: vertical; }
 .info-restes { font-size: 0.85rem; color: var(--vert); }
 .jour h3 { text-transform: none; }
 .jour h3::first-letter { text-transform: uppercase; }
+
+/* Briques : silhouettes à la place du rôle, croix en haut à droite */
+.creneau .brique { position: relative; flex-direction: column; align-items: flex-start; gap: 0.15rem; padding: 0.35rem 1.9rem 0.4rem 0.55rem; flex-wrap: nowrap; }
+.creneau .brique .croix { position: absolute; top: 2px; right: 2px; margin: 0; min-height: 26px; width: 26px; padding: 0; }
+.brique-haut { display: flex; align-items: center; gap: 0.4rem; }
+.personnes { display: inline-flex; align-items: flex-end; gap: 1px; color: var(--c); }
+.personnes svg { width: 10px; height: 12px; fill: currentColor; display: block; }
+.personnes .nb { font-size: 0.75rem; font-weight: 700; margin-left: 2px; }
+.brique-cuisine { font-size: 0.72rem; color: var(--doux); }
+.creneau .brique-titre { flex: none; width: 100%; }
+@media (min-width: 760px) { .creneau .brique-titre { font-size: 0.9rem; } }

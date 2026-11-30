@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.10.1] – 2026-11-30
+
+- Menu : sur chaque brique, une **petite silhouette par personne à table** remplace la mention du rôle (« PLAT ») et le « 2 p. ». Le rôle reste indiqué par la couleur, et la légende garde les noms. Au-delà de 8 personnes : une silhouette suivie du nombre. « 🍳6 » signale un plat cuisiné pour plus de personnes qu'à table.
+- La croix de suppression est placée en haut à droite de chaque brique.
+
 ## [1.10.0] – 2026-11-30
 
 - **Restes : « à table » et « cuisiné pour »**. Chaque recette d'un repas a deux nombres : les personnes à table et les portions cuisinées. Exemple : gratin à table pour 2, cuisiné pour 6, soit 4 portions de restes.

@@ -366,9 +366,11 @@ export default function Menu({ semaine }) {
                         className={`brique role-${p.role} ${glisse?.plat?.id === p.id ? 'en-deplacement' : ''}`}
                         onPointerDown={(e) => debutGeste(e, s, p)}
                       >
-                        <span className="brique-role">{libelleRole(p.role)}</span>
+                        <span className="brique-haut">
+                          <Personnes nb={p.nb_personnes} role={libelleRole(p.role)} />
+                          {cuisinees(p) > p.nb_personnes && <span className="brique-cuisine" title={`Cuisiné pour ${cuisinees(p)}`}>🍳{cuisinees(p)}</span>}
+                        </span>
                         <span className="brique-titre">{recetteParId.get(p.recette_id)?.titre}</span>
-                        <span className="brique-nb">{p.nb_personnes} p.{cuisinees(p) > p.nb_personnes ? ` · 🍳${cuisinees(p)}` : ''}</span>
                         <button type="button" className="croix" aria-label={`Retirer ${recetteParId.get(p.recette_id)?.titre ?? 'la recette'}`}
                           onClick={(e) => { e.stopPropagation(); agir(retirerPlat)(s, p); }}>✕</button>
                       </span>
@@ -615,6 +617,23 @@ function EditionCreneau({
         </div>
       )}
     </Feuille>
+  );
+}
+
+// Une petite silhouette par personne à table (au-delà de 8 : silhouette + nombre)
+const SILHOUETTE = (
+  <svg viewBox="0 0 10 12" aria-hidden="true">
+    <circle cx="5" cy="3" r="2.6" />
+    <path d="M0.4 12c0-3.1 2.1-5.2 4.6-5.2S9.6 8.9 9.6 12z" />
+  </svg>
+);
+
+function Personnes({ nb, role }) {
+  const libelle = `${role} · ${nb} personne${nb > 1 ? 's' : ''}`;
+  return (
+    <span className="personnes" role="img" aria-label={libelle} title={libelle}>
+      {nb <= 8 ? Array.from({ length: nb }, (_, i) => <span key={i}>{SILHOUETTE}</span>) : <>{SILHOUETTE}<span className="nb">×{nb}</span></>}
+    </span>
   );
 }
 
