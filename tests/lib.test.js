@@ -199,3 +199,38 @@ test('quantités modifiables', async () => {
   assert.equal(pasAchat({ nb: 1200, mode: 'vrac', unite: 'g' }), 100);
   assert.equal(texteAchat({ nb: 2, unite: '', mode: 'piece', complement: '1 pincée' }), '2 + 1 pincée');
 });
+
+test('catégories automatiques', async () => {
+  const { categoriesAuto } = await import('../src/lib/categories.js');
+  const l = (...t) => t.map((texte_original) => ({ texte_original }));
+  assert.deepEqual(categoriesAuto({ titre: 'Quiche lorraine', temps_total: 60 }, l('200 g de lardons', '3 œufs', '20 cl de crème')), ['quiche_tarte', 'viande']);
+  assert.deepEqual(categoriesAuto({ titre: 'Velouté de potimarron', temps_total: 30 }, l('1 potimarron', '1 oignon', '40 cl de lait de coco')), ['vegetarien', 'vegan', 'rapide', 'soupe']);
+  assert.deepEqual(categoriesAuto({ titre: 'Tarte aux pommes' }, l('4 pommes', '1 pâte brisée', '50 g de beurre')), ['vegetarien', 'quiche_tarte', 'dessert']);
+  assert.deepEqual(categoriesAuto({ titre: 'Saumon et riz' }, l('2 pavés de saumon', '200 g de riz'), new Map(), 420), ['leger', 'pates_riz', 'poisson']);
+  assert.deepEqual(categoriesAuto({ titre: 'Houmous maison' }, l('1 boîte de pois chiches', '2 c. à s. de tahini', '1 citron')), ['vegetarien', 'vegan', 'tapas']);
+  assert.deepEqual(categoriesAuto({ titre: 'Curry de légumes' }, l('2 courgettes', '20 cl de crème de soja')), ['vegetarien', 'vegan', 'mijote']);
+  assert.deepEqual(categoriesAuto({ titre: 'Crêpes' }, l('250 g de farine', '4 œufs', '50 cl de lait')), ['vegetarien', 'gouter']);
+  assert.deepEqual(categoriesAuto({ titre: 'Gratin dauphinois' }, l('1 kg de pommes de terre', '50 cl de crème')), ['vegetarien', 'gratin']);
+});
+
+test('macronutriments', async () => {
+  const { macrosRecette, calculFiable } = await import('../src/lib/nutrition.js');
+  const p = new Map([
+    ['pates', { id: 'pates', unite_base: 'g', kcal_100: 355, proteines_100: 12, glucides_100: 71, lipides_100: 1.5 }],
+    ['oeuf', { id: 'oeuf', unite_base: 'piece', poids_piece: 60, kcal_100: 140, proteines_100: 12.5, glucides_100: 0.7, lipides_100: 10 }],
+    ['huile', { id: 'huile', unite_base: 'ml', kcal_100: 830, proteines_100: 0, glucides_100: 0, lipides_100: 92 }],
+  ]);
+  const m = macrosRecette([
+    { ingredient_id: 'pates', quantite: 400, unite: 'g', texte_original: '400 g de pâtes' },
+    { ingredient_id: 'oeuf', quantite: 4, unite: null, texte_original: '4 œufs' },
+    { ingredient_id: 'huile', quantite: 2, unite: 'cs', texte_original: "2 c. à s. d'huile" },
+    { ingredient_id: null, quantite: 1, unite: 'pincee', texte_original: '1 pincée de sel' },
+    { ingredient_id: null, quantite: 1, unite: null, texte_original: '1 bouquet garni' },
+  ], p, 4);
+  // pâtes 1420 kcal + œufs 336 + huile 249 = 2005 kcal pour 4
+  assert.equal(m.parPortion.kcal, 501);
+  assert.equal(m.parPortion.proteines, 20); // (48 + 30) / 4 = 19,5
+  assert.equal(m.prisEnCompte, 3);
+  assert.deepEqual(m.manquants, ['1 bouquet garni']);
+  assert.equal(calculFiable(m), true);
+});

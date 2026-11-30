@@ -3,7 +3,9 @@ import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
 import { LIBELLES_UNITES, analyserLigne } from '../lib/analyse.js';
-import { lignesIngredients } from '../recettes.js';
+import { classerRecette, lignesIngredients } from '../recettes.js';
+import { CATEGORIES } from '../lib/categories.js';
+import { calculFiable, macrosRecette } from '../lib/nutrition.js';
 import Etoiles from '../components/Etoiles.jsx';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
@@ -55,6 +57,17 @@ export default function RecetteEdition({ id }) {
   // Mois où tous les produits saisonniers de la recette sont de saison
   const produitsParId = new Map(ingredients.map((i) => [i.id, i]));
   const ids = produitsSaisonniersDe(lignes);
+
+  // Macronutriments par portion, recalculés à chaque modification
+  const lignesNum = lignes.map((l) => ({ ...l, quantite: l.quantite === '' || l.quantite == null ? null : Number(l.quantite) }));
+  const macros = macrosRecette(lignesNum, produitsParId, Number(recette.portions) || 1);
+  const totalMacrosKcal = macros.parPortion.proteines * 4 + macros.parPortion.glucides * 4 + macros.parPortion.lipides * 9 || 1;
+  const recalculerCategories = () => classerRecette({ ...recette, portions: Number(recette.portions) || 1 }, lignesNum, ingredients);
+  const basculerCategorie = (id) => {
+    const actuelles = recette.categories ?? [];
+    setRecette({ ...recette, categories: actuelles.includes(id) ? actuelles.filter((c) => c !== id) : [...actuelles, id] });
+    setModifie(true);
+  };
   const saisonniere = ids.some((i) => aUneSaison(produitsParId.get(i)));
   const moisOk = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter((m) => horsSaison(ids, produitsParId, m).length === 0);
   const moisCourant = new Date().getMonth() + 1;
@@ -85,6 +98,8 @@ export default function RecetteEdition({ id }) {
         note: recette.note,
         favori: recette.favori,
         indivisible: recette.indivisible,
+        // Sans catégorie choisie : classement automatique
+        categories: recette.categories?.length ? recette.categories : recalculerCategories(),
       }).eq('id', id));
       verifier(await supabase.from('recette_ingredients').delete().eq('recette_id', id));
       if (lignes.length) {
@@ -139,6 +154,19 @@ export default function RecetteEdition({ id }) {
           {horsMaintenant.length > 0 && <> · hors saison ce mois-ci : {horsMaintenant.join(', ')}</>}
         </p>
       )}
+
+      <section className="pile">
+        <div className="ligne categories-recette">
+          {CATEGORIES.map((c) => (
+            <button key={c.id} type="button" className={(recette.categories ?? []).includes(c.id) ? 'puce active' : 'puce'} onClick={() => basculerCategorie(c.id)}>
+              {c.icone} {c.libelle}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="lien" onClick={() => { setRecette({ ...recette, categories: recalculerCategories() }); setModifie(true); }}>
+          ↻ Recalculer les catégories automatiquement
+        </button>
+      </section>
 
       <section className="carte pile">
         <label>Titre<input {...champ('titre')} /></label>
@@ -196,6 +224,34 @@ export default function RecetteEdition({ id }) {
           <input className="grandit" placeholder="ex. 200 g de farine" value={nouvelleLigne} onChange={(e) => setNouvelleLigne(e.target.value)} />
           <button>Ajouter</button>
         </form>
+      </section>
+
+      <section className="carte pile">
+        <h2>Valeurs nutritionnelles <span className="discret">par portion</span></h2>
+        {macros.prisEnCompte === 0 ? (
+          <p className="discret">Relie les ingrédients à des produits du catalogue pour obtenir le calcul.</p>
+        ) : (
+          <>
+            <div className="tuiles-nutrition">
+              <div className="tuile kcal"><strong>{macros.parPortion.kcal}</strong><span>kcal</span></div>
+              <div className="tuile proteines"><strong>{macros.parPortion.proteines} g</strong><span>protéines</span></div>
+              <div className="tuile glucides"><strong>{macros.parPortion.glucides} g</strong><span>glucides</span></div>
+              <div className="tuile lipides"><strong>{macros.parPortion.lipides} g</strong><span>lipides</span></div>
+            </div>
+            <div className="barre-macros" aria-label="Répartition des calories">
+              <span className="proteines" style={{ flex: macros.parPortion.proteines * 4 / totalMacrosKcal }} />
+              <span className="glucides" style={{ flex: macros.parPortion.glucides * 4 / totalMacrosKcal }} />
+              <span className="lipides" style={{ flex: macros.parPortion.lipides * 9 / totalMacrosKcal }} />
+            </div>
+            <p className="discret">
+              Calcul indicatif à partir de valeurs moyennes, sur {macros.prisEnCompte} ingrédient{macros.prisEnCompte > 1 ? 's' : ''} sur {macros.aCompter}.
+              {!calculFiable(macros) && ' Trop d\'ingrédients manquent pour que le chiffre soit fiable.'}
+            </p>
+            {macros.manquants.length > 0 && (
+              <p className="discret">Non comptés : {macros.manquants.join(' · ')}. Relie-les à un produit, ou complète ses valeurs dans le catalogue.</p>
+            )}
+          </>
+        )}
       </section>
 
       <section className="carte pile">

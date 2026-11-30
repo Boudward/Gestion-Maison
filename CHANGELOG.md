@@ -8,6 +8,18 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.9.0] – 2026-11-30
+
+- **Catégories de recettes** : végétarien, végan, léger, rapide, soupe, salade, quiche/tarte, tapas/apéro, pâtes/riz, plat mijoté, gratin/four, viande, poisson, dessert, petit-déj/goûter.
+  - Appliquées automatiquement à l'import. Elles sont déduites du titre, des mots-clés du site, des ingrédients (viande, poisson, produits laitiers, œufs), du temps (« rapide » : 30 min ou moins) et des calories (« léger » : 450 kcal ou moins par portion).
+  - **Rétroactif** : les recettes déjà enregistrées sont classées automatiquement à la première ouverture de l'écran Recettes.
+  - Modifiables sur chaque recette (boutons à cocher, « Recalculer automatiquement »).
+  - Filtre par catégorie dans Recettes, icônes sur les cartes, recherche par catégorie dans Recettes et dans le choix d'une recette pour un repas.
+- **Valeurs nutritionnelles par portion** sur chaque recette : calories, protéines, glucides, lipides, et la répartition des calories. Le calcul est indicatif : il indique combien d'ingrédients sont pris en compte et lesquels manquent.
+- Catalogue : valeurs nutritionnelles moyennes (pour 100 g ou 100 ml) pour 287 produits alimentaires, modifiables dans la fiche produit. Poids à la pièce ajoutés pour 46 produits comptés à la pièce (pâte brisée, tranche de jambon, tortilla…). Le pain de mie se compte à la tranche (paquet de 20).
+- Fonction d'import 1.9.0 : transmet la catégorie et les mots-clés indiqués par le site de recettes. **À redéployer dans Supabase.**
+- **Base de données : exécuter `20261130100000_v1_9_0_categories_nutrition.sql` dans Supabase.**
+
 ## [1.8.1] – 2026-11-30
 
 - Le **catalogue de produits** se trouve désormais tout en bas de l'écran Recettes (il était dans Réglages).

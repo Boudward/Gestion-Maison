@@ -9,6 +9,7 @@ import Etoiles from '../components/Etoiles.jsx';
 import ImportJow from '../components/ImportJow.jsx';
 import { aUneSaison, horsSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 import { facteurRecette } from '../lib/courses.js';
+import { categorie } from '../lib/categories.js';
 
 const CRENEAUX = ['midi', 'soir'];
 const ETATS = {
@@ -46,7 +47,7 @@ export default function Menu({ semaine }) {
     const [r, rec, compo] = await Promise.all([
       supabase.from('repas').select('*').eq('foyer_id', foyer.id)
         .gte('date', debutIso).lte('date', iso(ajouterJours(debut, 6))),
-      supabase.from('recettes').select('id, titre, image_url, portions, indivisible, note, favori, nb_realisations, derniere_realisation')
+      supabase.from('recettes').select('id, titre, image_url, portions, indivisible, categories, note, favori, nb_realisations, derniere_realisation')
         .eq('foyer_id', foyer.id),
       supabase.from('recette_ingredients').select('recette_id, ingredient_id, texte_original').eq('foyer_id', foyer.id).not('ingredient_id', 'is', null),
     ]).then((x) => x.map(verifier));
@@ -415,7 +416,8 @@ function EditionCreneau({
 
   // Recettes de saison d'abord, puis favoris, puis les mieux notées
   const liste = recettes
-    .filter((r) => r.titre.toLowerCase().includes(recherche.toLowerCase()))
+    .filter((r) => r.titre.toLowerCase().includes(recherche.toLowerCase())
+      || (r.categories ?? []).some((c) => categorie(c)?.libelle.toLowerCase().includes(recherche.toLowerCase())))
     .map((r) => ({ ...r, ...saisonDe(r.id, mois) }))
     .sort((a, b) => Number(a.hors.length > 0) - Number(b.hors.length > 0) || Number(b.favori) - Number(a.favori)
       || (b.note ?? 0) - (a.note ?? 0) || a.titre.localeCompare(b.titre, 'fr'));
@@ -507,7 +509,7 @@ function EditionCreneau({
             onInfo({ recette, nbARelier });
           }} />
           <h3>Ou dans nos recettes</h3>
-          <input type="search" placeholder="Chercher une recette…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          <input type="search" placeholder="Chercher une recette ou une catégorie (soupe, végétarien…)" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
           <ul className="liste-choix">
             {liste.map((r) => (
               <li key={r.id}>

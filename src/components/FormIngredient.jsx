@@ -25,6 +25,10 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
     essentiel: ingredient?.essentiel ?? false,
     perissable: ingredient?.perissable ?? false,
     saison: ingredient?.saison ?? [],
+    kcal_100: ingredient?.kcal_100 ?? '',
+    proteines_100: ingredient?.proteines_100 ?? '',
+    glucides_100: ingredient?.glucides_100 ?? '',
+    lipides_100: ingredient?.lipides_100 ?? '',
   }));
   const [erreur, setErreur] = useState(null);
   const [lien, setLien] = useState('');
@@ -69,6 +73,8 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       essentiel: v.essentiel,
       perissable: v.perissable,
       saison: v.saison.length && v.saison.length < 12 ? [...v.saison].sort((a, b) => a - b) : null,
+      ...Object.fromEntries(['kcal_100', 'proteines_100', 'glucides_100', 'lipides_100']
+        .map((k) => [k, v[k] === '' || v[k] == null ? null : Number(v[k])])),
     };
     try {
       const res = ingredient
@@ -126,6 +132,16 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
           ))}
         </div>
         <p className="discret">Aucun mois sélectionné = disponible toute l'année.</p>
+      </fieldset>
+      <fieldset className="pile">
+        <legend>Valeurs nutritionnelles pour 100 {v.unite_base === 'ml' ? 'ml' : 'g'} (pour le calcul des recettes)</legend>
+        <div className="grille-nutrition">
+          <label>Calories (kcal)<input type="number" min="0" step="any" value={v.kcal_100} onChange={maj('kcal_100')} /></label>
+          <label>Protéines (g)<input type="number" min="0" step="any" value={v.proteines_100} onChange={maj('proteines_100')} /></label>
+          <label>Glucides (g)<input type="number" min="0" step="any" value={v.glucides_100} onChange={maj('glucides_100')} /></label>
+          <label>Lipides (g)<input type="number" min="0" step="any" value={v.lipides_100} onChange={maj('lipides_100')} /></label>
+        </div>
+        {v.unite_base === 'piece' && !v.poids_piece && <p className="discret">Renseigne aussi le poids d'une pièce pour que le calcul fonctionne.</p>}
       </fieldset>
       <label>Autres noms (séparés par des virgules)<input value={v.alias} onChange={maj('alias')} placeholder="ex. oignon jaune, oignon rouge" /></label>
       <label className="case"><input type="checkbox" checked={v.essentiel} onChange={maj('essentiel')} /> Essentiel récurrent (proposé à chaque liste)</label>

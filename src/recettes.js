@@ -2,6 +2,15 @@
 import { supabase, verifier } from './supabase.js';
 import { analyserLigne, extraireUrl, rapprocher } from './lib/analyse.js';
 import { estIndivisibleParDefaut } from './lib/courses.js';
+import { categoriesAuto } from './lib/categories.js';
+import { calculFiable, macrosRecette } from './lib/nutrition.js';
+
+// Catégories d'une recette d'après son titre, ses ingrédients, son temps et ses calories
+export function classerRecette(recette, lignes, catalogue) {
+  const produits = new Map(catalogue.map((i) => [i.id, i]));
+  const m = macrosRecette(lignes, produits, recette.portions || 1);
+  return categoriesAuto(recette, lignes, produits, calculFiable(m) ? m.parPortion.kcal : null);
+}
 
 // Appelle la fonction serveur "import-recette" (recette, ou produit avec mode: 'produit')
 async function appelerImport(corpsRequete) {
@@ -43,7 +52,7 @@ export function lignesIngredients(textes, catalogue) {
   });
 }
 
-export async function creerRecette(foyerId, recette, lignes) {
+export async function creerRecette(foyerId, recette, lignes, catalogue = []) {
   const cree = verifier(await supabase.from('recettes').insert({
     foyer_id: foyerId,
     titre: recette.titre || 'Nouvelle recette',
@@ -53,6 +62,7 @@ export async function creerRecette(foyerId, recette, lignes) {
     temps_total: recette.temps_total ?? null,
     etapes: recette.etapes ?? [],
     indivisible: estIndivisibleParDefaut(recette.titre),
+    categories: classerRecette({ ...recette, portions: recette.portions ?? 4 }, lignes, catalogue),
   }).select().single());
   if (lignes.length) {
     verifier(await supabase.from('recette_ingredients').insert(
@@ -75,6 +85,6 @@ export async function importerDepuisUrl(foyerId, texteOuUrl, catalogue) {
   if (erreur) return { erreur, partiel: partiel ?? { url_source: url } };
   const lignes = lignesIngredients(recette.ingredients ?? [], catalogue);
   // L'adresse collée sert de référence pour éviter les doublons
-  const cree = await creerRecette(foyerId, { ...recette, url_source: url }, lignes);
+  const cree = await creerRecette(foyerId, { ...recette, url_source: url }, lignes, catalogue);
   return { recette: cree, existante: false, nbARelier: lignes.filter((l) => !l.ingredient_id).length };
 }

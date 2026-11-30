@@ -1,4 +1,4 @@
-// Fonction Supabase "import-recette" – version 1.2.0 (dernière modification de cette fonction)
+// Fonction Supabase "import-recette" – version 1.9.0 (dernière modification de cette fonction)
 // Reçoit { url } et renvoie la recette trouvée dans la page :
 // { titre, image_url, portions, temps_total, ingredients: string[], etapes: string[], url_source }
 // Avec { url, mode: "produit" } (page produit d'une enseigne), renvoie :
@@ -197,6 +197,8 @@ Deno.serve(async (req) => {
         ((dureeMinutes(recette.prepTime) ?? 0) + (dureeMinutes(recette.cookTime) ?? 0) || null),
       ingredients: (recette.recipeIngredient ?? recette.ingredients ?? []).map(texte).filter(Boolean),
       etapes: etapes(recette.recipeInstructions),
+      // Catégorie, cuisine et mots-clés donnés par le site : aident à classer la recette
+      mots_cles: [recette.recipeCategory, recette.recipeCuisine, recette.keywords].flat().filter(Boolean).map(texte).join(", "),
       url_source: url,
     });
   } catch (e) {

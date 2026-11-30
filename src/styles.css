@@ -321,3 +321,23 @@ textarea { resize: vertical; }
 .groupes-a-relier { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .liste-simple { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 0.3rem; }
 .ligne-catalogue { text-align: left; }
+
+/* Catégories de recettes */
+.categories-recette { gap: 0.35rem; }
+.categories-recette .puce { font-size: 0.85rem; padding: 0.3rem 0.7rem; }
+.icones-categories { padding: 0 0.6rem; font-size: 0.9rem; letter-spacing: 0.1em; }
+
+/* Valeurs nutritionnelles */
+.grille-nutrition { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+.tuiles-nutrition { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+.tuile { border-radius: 10px; padding: 0.5rem 0.3rem; text-align: center; display: flex; flex-direction: column; background: var(--fond); }
+.tuile strong { font-size: 1.1rem; }
+.tuile span { font-size: 0.75rem; color: var(--doux); }
+.tuile.kcal { background: var(--vert-clair); }
+.barre-macros { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
+.barre-macros .proteines, .tuile.proteines { background: var(--entree-fond); }
+.barre-macros .glucides, .tuile.glucides { background: var(--enfants-fond); }
+.barre-macros .lipides, .tuile.lipides { background: var(--dessert-fond); }
+.barre-macros .proteines { background: var(--entree); }
+.barre-macros .glucides { background: var(--enfants); }
+.barre-macros .lipides { background: var(--dessert); }
