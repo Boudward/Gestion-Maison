@@ -23,7 +23,8 @@ export async function genererListe({ foyer, ingredients, idAutres, semaine, nbSe
     ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', avecRecettes.map((r) => r.id)))
     : [];
   // Chaque recette d'un repas compte pour son propre nombre de personnes
-  const repas = plats.map((p) => ({ etat: 'recette', recette_id: p.recette_id, nb_personnes: p.nb_personnes }));
+  // « Cuisiné pour » compte : un gratin à table pour 2 mais cuisiné pour 6 s'achète pour 6
+  const repas = plats.map((p) => ({ etat: 'recette', recette_id: p.recette_id, nb_personnes: p.portions_cuisinees ?? p.nb_personnes }));
   const ids = [...new Set(plats.map((p) => p.recette_id))];
   const recettes = new Map();
   if (ids.length) {

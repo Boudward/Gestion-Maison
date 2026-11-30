@@ -361,3 +361,14 @@ textarea { resize: vertical; }
 /* Page recette : le bouton du produit prend toute la largeur sur téléphone */
 .lignes-ingredients .bouton-produit { flex: 1 1 100%; order: 5; }
 @media (min-width: 760px) { .lignes-ingredients .bouton-produit { flex: 1; order: 0; } }
+
+/* Restes */
+.brique.reste { --c: #6b7280; --f: #eef0f2; }
+.restes-a-placer { background: var(--carte); border: 1px dashed var(--ligne); border-radius: var(--rayon); padding: 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.restes-a-placer h3 { font-size: 0.9rem; }
+.restes-a-placer .brique { flex: 0 1 auto; }
+.compteurs-plat { justify-content: space-between; }
+.compteurs-plat > .discret { min-width: 6rem; }
+.info-restes { font-size: 0.85rem; color: var(--vert); }
+.jour h3 { text-transform: none; }
+.jour h3::first-letter { text-transform: uppercase; }

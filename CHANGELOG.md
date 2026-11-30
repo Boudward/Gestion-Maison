@@ -8,6 +8,17 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.10.0] – 2026-11-30
+
+- **Restes : « à table » et « cuisiné pour »**. Chaque recette d'un repas a deux nombres : les personnes à table et les portions cuisinées. Exemple : gratin à table pour 2, cuisiné pour 6, soit 4 portions de restes.
+  - Dans le repas : « ♻️ Cuisiner plus pour avoir des restes », puis le compteur « Cuisiné pour ». L'appli indique les portions de restes, celles déjà placées et celles à placer.
+  - **Restes à placer** : au-dessus de la semaine, une brique par plat qui a des portions en trop. Il suffit de la faire glisser sur un repas libre. Le repas devient « Restes » avec le nombre de portions voulu (par défaut le nombre de personnes à table), et le compteur diminue.
+  - Si les restes prévus dépassent ce qui est cuisiné (choix « ♻️ Restes » dans un repas), les portions cuisinées augmentent automatiquement.
+  - La liste de courses achète pour les portions cuisinées.
+  - Les briques du menu affichent « 2 p. · 🍳6 » quand un plat est cuisiné pour plus de personnes qu'à table.
+- Correction : le mois s'affichait avec une majuscule (« 30 Nov. »).
+- **Base de données : exécuter `20261130200000_v1_10_0_restes.sql` dans Supabase.** Les restes déjà planifiés sont convertis : le repas d'origine retrouve son nombre de personnes à table et garde ses portions cuisinées.
+
 ## [1.9.1] – 2026-11-30
 
 - **Choix d'un produit plus rapide**, sur la page « Produits à relier » et sur la page d'une recette. La liste déroulante est remplacée par un panneau :

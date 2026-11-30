@@ -127,13 +127,13 @@ export default function Menu({ semaine }) {
   function demarrerGlisse(g, x, y) {
     g.actif = true;
     navigator.vibrate?.(30);
-    setGlisse({ source: g.slot, plat: g.plat, x, y, cible: null });
+    setGlisse({ source: g.slot, plat: g.plat, reste: g.reste, x, y, cible: null });
   }
 
-  function debutGeste(e, slot, plat = null) {
-    if ((!plat && !deplacable(slot)) || e.button > 0 || e.target.closest('.croix')) return;
+  function debutGeste(e, slot, plat = null, reste = null) {
+    if ((!plat && !reste && !deplacable(slot)) || e.button > 0 || e.target.closest('.croix')) return;
     if (plat) e.stopPropagation(); // la brique part seule, pas tout le repas
-    const g = { slot, plat, x0: e.clientX, y0: e.clientY, souris: e.pointerType === 'mouse', actif: false };
+    const g = { slot, plat, reste, x0: e.clientX, y0: e.clientY, souris: e.pointerType === 'mouse', actif: false };
     if (!g.souris) g.minuteur = setTimeout(() => demarrerGlisse(g, g.x0, g.y0), 400);
     geste.current = g;
   }
@@ -166,7 +166,8 @@ export default function Menu({ semaine }) {
       if (cible) {
         try {
           const dst = creneau(depuisIso(cible.date), cible.creneau);
-          if (g.plat) await deplacerPlat(g.plat, g.slot, dst);
+          if (g.reste) await placerReste(g.reste, dst);
+          else if (g.plat) await deplacerPlat(g.plat, g.slot, dst);
           else await deplacer(g.slot, dst);
           await charger();
         } catch (err) {
@@ -188,10 +189,32 @@ export default function Menu({ semaine }) {
     };
   });
 
-  async function ajusterPlat(platId, delta) {
+  // ---------- Restes : une recette est mangée par « nb_personnes » et cuisinée pour « portions_cuisinees »
+  const cuisinees = (p) => p.portions_cuisinees ?? p.nb_personnes;
+  const rang = (date, nom) => `${date}-${nom === 'midi' ? 0 : 1}`;
+  // Portions de restes déjà placées sur d'autres repas (sauf un créneau donné)
+  const restesPlaces = (platId, sauf = null) => repas
+    .filter((r) => r.etat === 'restes' && r.restes_de === platId && !(sauf && r.date === sauf.date && r.creneau === sauf.creneau))
+    .reduce((n, r) => n + r.nb_personnes, 0);
+  const restesDisponibles = (p) => cuisinees(p) - p.nb_personnes - restesPlaces(p.id);
+
+  // Si les restes prévus dépassent ce qui est cuisiné, on cuisine davantage
+  async function assurerPortions(platId, restesVoulus) {
     const p = plats.find((x) => x.id === platId);
-    if (!p || !delta) return;
-    verifier(await supabase.from('repas_recettes').update({ nb_personnes: Math.max(1, p.nb_personnes + delta) }).eq('id', platId));
+    if (!p) return;
+    const besoin = p.nb_personnes + restesVoulus;
+    if (cuisinees(p) < besoin) verifier(await supabase.from('repas_recettes').update({ portions_cuisinees: besoin }).eq('id', platId));
+  }
+
+  // Glisser une brique « restes à placer » sur un repas libre
+  async function placerReste(plat, dst) {
+    const source = repas.find((r) => r.id === plat.repas_id);
+    if (deplacable(dst)) throw new Error('Ce repas est déjà prévu : dépose les restes sur une case libre.');
+    if (source && rang(dst.date, dst.creneau) <= rang(source.date, source.creneau)) {
+      throw new Error('Les restes se placent après le repas où le plat est cuisiné.');
+    }
+    const nb = Math.max(1, Math.min(restesDisponibles(plat), plat.nb_personnes));
+    await enregistrerRepas(dst, { etat: 'restes', restes_de: plat.id, nb_personnes: nb });
   }
 
   // Enregistre l'état du créneau (et répercute les restes sur la recette d'origine)
@@ -208,11 +231,7 @@ export default function Menu({ semaine }) {
     };
     if (ligne.etat !== 'restes') ligne.restes_de = null;
 
-    const ancienne = slot.etat === 'restes' ? slot.restes_de : null;
-    const nouvelle = ligne.restes_de;
-    if (ancienne && ancienne !== nouvelle) await ajusterPlat(ancienne, -slot.nb_personnes);
-    if (nouvelle && nouvelle !== ancienne) await ajusterPlat(nouvelle, ligne.nb_personnes);
-    if (nouvelle && nouvelle === ancienne) await ajusterPlat(nouvelle, ligne.nb_personnes - slot.nb_personnes);
+    if (ligne.restes_de) await assurerPortions(ligne.restes_de, restesPlaces(ligne.restes_de, slot) + ligne.nb_personnes);
 
     const enregistre = verifier(await supabase.from('repas').upsert(ligne, { onConflict: 'foyer_id,date,creneau' }).select().single());
     // Un créneau qui n'est plus « recettes » perd ses recettes
@@ -265,7 +284,7 @@ export default function Menu({ semaine }) {
       const sesPlats = platsAvant.filter((p) => p.repas_id === r.id);
       if (sesPlats.length) {
         verifier(await supabase.from('repas_recettes').insert(sesPlats.map((p) => ({
-          foyer_id: foyer.id, repas_id: copie.id, recette_id: p.recette_id, role: p.role, nb_personnes: p.nb_personnes, position: p.position,
+          foyer_id: foyer.id, repas_id: copie.id, recette_id: p.recette_id, role: p.role, nb_personnes: p.nb_personnes, portions_cuisinees: p.portions_cuisinees, position: p.position,
         }))));
       }
     }
@@ -296,6 +315,21 @@ export default function Menu({ semaine }) {
         {ROLES.map((r) => <span key={r.id} className={`brique role-${r.id}`}>{r.libelle}</span>)}
       </div>
 
+      {plats.some((p) => restesDisponibles(p) > 0) && (
+        <section className="restes-a-placer">
+          <h3>♻️ Restes à placer</h3>
+          <div className="ligne">
+            {plats.filter((p) => restesDisponibles(p) > 0).map((p) => (
+              <span key={p.id} className={`brique reste ${glisse?.reste?.id === p.id ? 'en-deplacement' : ''}`} onPointerDown={(e) => debutGeste(e, null, null, p)}>
+                <span className="brique-titre">{recetteParId.get(p.recette_id)?.titre}</span>
+                <span className="brique-nb">{restesDisponibles(p)} portion{restesDisponibles(p) > 1 ? 's' : ''}</span>
+              </span>
+            ))}
+          </div>
+          <p className="discret">Fais glisser une brique sur un repas libre pour y manger les restes.</p>
+        </section>
+      )}
+
       {erreur && <p className="erreur" onClick={() => setErreur(null)}>{erreur}</p>}
       {info && (
         <p className="info" onClick={() => setInfo(null)}>
@@ -319,7 +353,7 @@ export default function Menu({ semaine }) {
                   tabIndex={0}
                   data-date={s.date}
                   data-creneau={nom}
-                  className={`creneau etat-${s.etat} ${deplacable(s) ? 'deplacable' : ''} ${glisse?.cible?.date === s.date && glisse?.cible?.creneau === nom ? 'cible' : ''} ${!glisse?.plat && glisse?.source.date === s.date && glisse?.source.creneau === nom ? 'en-deplacement' : ''}`}
+                  className={`creneau etat-${s.etat} ${deplacable(s) ? 'deplacable' : ''} ${glisse?.cible?.date === s.date && glisse?.cible?.creneau === nom ? 'cible' : ''} ${!glisse?.plat && !glisse?.reste && glisse?.source?.date === s.date && glisse?.source.creneau === nom ? 'en-deplacement' : ''}`}
                   onPointerDown={(e) => debutGeste(e, s)}
                   onClick={() => { if (!ignorerClic.current) setOuvert({ date: s.date, creneau: nom }); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') setOuvert({ date: s.date, creneau: nom }); }}
@@ -334,7 +368,7 @@ export default function Menu({ semaine }) {
                       >
                         <span className="brique-role">{libelleRole(p.role)}</span>
                         <span className="brique-titre">{recetteParId.get(p.recette_id)?.titre}</span>
-                        <span className="brique-nb">{p.nb_personnes} p.</span>
+                        <span className="brique-nb">{p.nb_personnes} p.{cuisinees(p) > p.nb_personnes ? ` · 🍳${cuisinees(p)}` : ''}</span>
                         <button type="button" className="croix" aria-label={`Retirer ${recetteParId.get(p.recette_id)?.titre ?? 'la recette'}`}
                           onClick={(e) => { e.stopPropagation(); agir(retirerPlat)(s, p); }}>✕</button>
                       </span>
@@ -364,8 +398,10 @@ export default function Menu({ semaine }) {
       </p>
 
       {glisse && (
-        <div className={`fantome ${glisse.plat ? `brique role-${glisse.plat.role}` : ''}`} style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
-          {glisse.plat
+        <div className={`fantome ${glisse.plat ? `brique role-${glisse.plat.role}` : ''} ${glisse.reste ? 'brique reste' : ''}`} style={{ left: glisse.x + 14, top: glisse.y + 14 }}>
+          {glisse.reste
+            ? `♻️ ${recetteParId.get(glisse.reste.recette_id)?.titre}`
+            : glisse.plat
             ? recetteParId.get(glisse.plat.recette_id)?.titre
             : glisse.source.plats.length
               ? glisse.source.plats.map((p) => recetteParId.get(p.recette_id)?.titre).join(' + ')
@@ -387,7 +423,8 @@ export default function Menu({ semaine }) {
           recetteParId={recetteParId}
           sourcesRestes={repas
             .filter((r) => r.etat === 'recette' && `${r.date}-${r.creneau === 'midi' ? 0 : 1}` < `${slotOuvert.date}-${slotOuvert.creneau === 'midi' ? 0 : 1}`)
-            .flatMap((r) => platsDe(r.id).map((p) => ({ ...p, date: r.date, creneau: r.creneau })))}
+            .flatMap((r) => platsDe(r.id).map((p) => ({ ...p, date: r.date, creneau: r.creneau, disponibles: restesDisponibles(p) })))}
+          infoRestes={(p) => ({ cuisinees: cuisinees(p), places: restesPlaces(p.id), disponibles: restesDisponibles(p) })}
           saisonDe={saisonDe}
           onEtat={agir((changements) => enregistrerRepas(slotOuvert, changements))}
           onAjouterPlat={agir((recetteId, role) => ajouterPlat(slotOuvert, recetteId, role))}
@@ -404,7 +441,7 @@ export default function Menu({ semaine }) {
 }
 
 function EditionCreneau({
-  slot, recettes, recetteParId, sourcesRestes, saisonDe,
+  slot, recettes, recetteParId, sourcesRestes, infoRestes, saisonDe,
   onEtat, onAjouterPlat, onModifierPlat, onRetirerPlat, onCuisine, onNoter, onFermer, onInfo,
 }) {
   const [vue, setVue] = useState(slot.etat === 'vide' ? 'ajouter' : 'resume');
@@ -453,7 +490,31 @@ function EditionCreneau({
                         <a className="grandit" href={`#/recette/${p.recette_id}`}>{rec?.titre}</a>
                         <button type="button" className="discret retirer" onClick={() => onRetirerPlat(p)} aria-label={`Retirer ${rec?.titre}`}>✕</button>
                       </div>
-                      <Compteur valeur={p.nb_personnes} onChange={(n) => onModifierPlat(p, { nb_personnes: n })} />
+                      <div className="ligne compteurs-plat">
+                        <span className="discret">À table</span>
+                        <Compteur valeur={p.nb_personnes} onChange={(n) => onModifierPlat(p, {
+                          nb_personnes: n,
+                          ...(p.portions_cuisinees != null && n > p.portions_cuisinees ? { portions_cuisinees: n } : {}),
+                        })} />
+                      </div>
+                      {infoRestes(p).cuisinees > p.nb_personnes ? (
+                        <>
+                          <div className="ligne compteurs-plat">
+                            <span className="discret">Cuisiné pour</span>
+                            <Compteur valeur={infoRestes(p).cuisinees} unite="portion"
+                              onChange={(n) => onModifierPlat(p, { portions_cuisinees: Math.max(n, p.nb_personnes + infoRestes(p).places) })} />
+                          </div>
+                          <p className="info-restes">
+                            ♻️ {infoRestes(p).cuisinees - p.nb_personnes} portion{infoRestes(p).cuisinees - p.nb_personnes > 1 ? 's' : ''} de restes
+                            {infoRestes(p).places > 0 && ` · ${infoRestes(p).places} placée${infoRestes(p).places > 1 ? 's' : ''}`}
+                            {infoRestes(p).disponibles > 0 && ` · ${infoRestes(p).disponibles} à placer : glisse-les depuis « Restes à placer »`}
+                          </p>
+                        </>
+                      ) : (
+                        <button type="button" className="lien" onClick={() => onModifierPlat(p, { portions_cuisinees: p.nb_personnes * 2 })}>
+                          ♻️ Cuisiner plus pour avoir des restes
+                        </button>
+                      )}
                       {rec?.indivisible && (
                         <p className="discret">
                           Se cuisine en entier : {facteurRecette(p.nb_personnes, rec)} recette{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} complète{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} (prévue{facteurRecette(p.nb_personnes, rec) > 1 ? 's' : ''} pour {rec.portions}) dans la liste de courses.
@@ -536,13 +597,16 @@ function EditionCreneau({
 
       {vue === 'restes' && (
         <div className="pile">
-          <p className="discret">Choisis la recette dont tu manges les restes : elle sera cuisinée pour {slot.nb_personnes} personnes de plus.</p>
+          <p className="discret">Choisis la recette dont tu manges les restes. S'il n'en reste pas assez, elle sera cuisinée pour davantage de portions.</p>
           <ul className="liste-choix">
             {sourcesRestes.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => etat({ etat: 'restes', restes_de: p.id })}>
                   <span className="grandit">{recetteParId.get(p.recette_id)?.titre}</span>
-                  <span className="discret">{nomJour(depuisIso(p.date))} {p.creneau}</span>
+                  <span className="discret">
+                    {nomJour(depuisIso(p.date))} {p.creneau}
+                    {p.disponibles > 0 && ` · ${p.disponibles} portion${p.disponibles > 1 ? 's' : ''} restante${p.disponibles > 1 ? 's' : ''}`}
+                  </span>
                 </button>
               </li>
             ))}
@@ -554,11 +618,11 @@ function EditionCreneau({
   );
 }
 
-function Compteur({ valeur, onChange }) {
+function Compteur({ valeur, onChange, unite = 'personne' }) {
   return (
     <div className="compteur">
       <button type="button" onClick={() => onChange(Math.max(1, valeur - 1))} aria-label="Une personne de moins">−</button>
-      <span>{valeur} personne{valeur > 1 ? 's' : ''}</span>
+      <span>{valeur} {unite}{valeur > 1 ? 's' : ''}</span>
       <button type="button" onClick={() => onChange(valeur + 1)} aria-label="Une personne de plus">＋</button>
     </div>
   );
