@@ -475,7 +475,7 @@ function EditionCreneau({
   const source = slot.etat === 'restes' ? sourcesRestes.find((p) => p.id === slot.restes_de) : null;
 
   return (
-    <Feuille titre={titre} onFermer={onFermer}>
+    <Feuille titre={titre} onFermer={onFermer} large>
       {vue === 'resume' && (
         <div className="pile">
           {slot.etat === 'recette' && (
@@ -490,7 +490,7 @@ function EditionCreneau({
                           {ROLES.map((r) => <option key={r.id} value={r.id}>{r.libelle}</option>)}
                         </select>
                         <a className="grandit" href={`#/recette/${p.recette_id}`}>{rec?.titre}</a>
-                        <button type="button" className="discret retirer" onClick={() => onRetirerPlat(p)} aria-label={`Retirer ${rec?.titre}`}>✕</button>
+                        <button type="button" className="discret retirer croix-rouge" onClick={() => onRetirerPlat(p)} aria-label={`Retirer ${rec?.titre}`} title="Retirer cette recette du repas">✕</button>
                       </div>
                       <div className="ligne compteurs-plat">
                         <span className="discret">À table</span>

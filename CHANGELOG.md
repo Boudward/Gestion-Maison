@@ -8,6 +8,13 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.12.2] – 2026-11-30
+
+- Menu de la semaine : briques de recettes plus larges, grâce à des marges intérieures réduites dans les jours et les repas, et un menu plus large sur ordinateur.
+- Fenêtre d'un repas :
+  - les croix qui retirent une recette sont **rouges**, pour ne pas les confondre avec la croix de fermeture ;
+  - sur grand écran, la fenêtre est plus large, les recettes sont affichées sur 2 colonnes avec des commandes compactes, et le choix d'une recette se fait aussi sur 2 colonnes.
+
 ## [1.12.1] – 2026-11-30
 
 - Fenêtre d'un repas :
