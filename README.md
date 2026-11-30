@@ -15,7 +15,8 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    - `20261129100000_v1_4_0_plusieurs_recettes.sql` : plusieurs recettes par repas ;
    - `20261129200000_v1_5_0_conserves.sql` : formes en conserve rattachées au bon produit ;
    - `20261129300000_v1_6_0_recettes_entieres.sql` : recettes qui se cuisinent en entier ;
-   - `20261129400000_v1_7_0_courses_quantites.sql` : quantités modifiables, listes sur plusieurs semaines, ingrédients exclus des courses.
+   - `20261129400000_v1_7_0_courses_quantites.sql` : quantités modifiables, listes sur plusieurs semaines, ingrédients exclus des courses ;
+   - `20261130000000_v1_8_0_catalogue_complet.sql` : catalogue complété (214 produits de plus).
 3. Dans **Authentication > Sign In / Providers**, laisse **Email** activé. Pour aller plus vite entre vous deux, tu peux désactiver « Confirm email ».
 4. Déploie la fonction d'import de recettes. Le plus simple passe par le site : **Edge Functions > Deploy a new function > Via Editor**, nom `import-recette`, puis colle le contenu de `supabase/functions/import-recette/index.ts` et clique sur **Deploy**. Ouvre ensuite la fonction, onglet **Details** (ou **Settings**), et **désactive « Verify JWT »** puis enregistre : la fonction vérifie elle-même que l'utilisateur est connecté.
    Autre possibilité, en ligne de commande : `npx supabase login`, `npx supabase link --project-ref <ref>`, puis `npx supabase functions deploy import-recette`.
@@ -27,7 +28,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.7.1"
+   git commit -m "v1.8.0"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main

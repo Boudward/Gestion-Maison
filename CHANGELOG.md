@@ -8,6 +8,19 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.8.0] – 2026-11-30
+
+- **Catalogue complété : 214 produits de plus** (environ 300 au total), chacun avec son rayon, son conditionnement habituel, ses autres noms et, pour les fruits et légumes, sa saison :
+  - légumes : topinambour, panais, courges (butternut, potimarron, potiron), haricots verts, maïs doux, betterave, céleri, choux, navet, fenouil, asperge, endive, herbes fraîches… ;
+  - fruits : poire, orange, clémentine, kiwi, fruits rouges, fruits d'été, châtaigne… ;
+  - fruits secs : noix, noisettes, amandes, poudre d'amande, pignons, raisins secs… ;
+  - crèmerie : cheddar, comté, mascarpone, ricotta, fromage frais, reblochon, boissons végétales, tofu… ;
+  - viandes et poissons : dinde, canard, saucisses, veau, agneau, colin, moules, saint-jacques… ;
+  - épicerie : maïs et haricots en conserve, thon, quinoa, boulgour, pesto, confitures, pâte à tartiner, cacao, céréales, tortillas, nouilles, épices… ;
+  - surgelés, boissons et droguerie.
+- Les produits déjà présents dans le catalogue (même nom) ne sont pas modifiés.
+- **Base de données : exécuter `20261130000000_v1_8_0_catalogue_complet.sql` dans Supabase.** Ensuite, la page « Produits à relier » permet de relier en quelques gestes les ingrédients des recettes déjà importées.
+
 ## [1.7.1] – 2026-11-29
 
 - **Liste de courses A4 plus lisible** :
