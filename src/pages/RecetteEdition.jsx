@@ -9,6 +9,7 @@ import { calculFiable, macrosRecette } from '../lib/nutrition.js';
 import Etoiles from '../components/Etoiles.jsx';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
+import ChoixProduit from '../components/ChoixProduit.jsx';
 import { aUneSaison, estDeSaison, estFormeConservee, horsSaison, libelleSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 
 export default function RecetteEdition({ id }) {
@@ -18,6 +19,7 @@ export default function RecetteEdition({ id }) {
   const [nouvelleLigne, setNouvelleLigne] = useState('');
   const [etapesTexte, setEtapesTexte] = useState('');
   const [creation, setCreation] = useState(null); // index de la ligne qui attend un nouvel ingrédient
+  const [choixLigne, setChoixLigne] = useState(null); // index de la ligne dont on choisit le produit
   const [etat, setEtat] = useState(null);
   const [modifie, setModifie] = useState(false);
 
@@ -32,11 +34,6 @@ export default function RecetteEdition({ id }) {
       setLignes(verifier(l));
     }).catch((e) => setEtat({ erreur: e.message }));
   }, [id]);
-
-  const parRayon = useMemo(() => categories.map((c) => ({
-    ...c,
-    items: ingredients.filter((i) => i.categorie_id === c.id),
-  })).filter((c) => c.items.length), [categories, ingredients]);
 
   if (etat?.erreur && !recette) return <p className="erreur">{etat.erreur}</p>;
   if (!recette) return <p>Chargement…</p>;
@@ -199,22 +196,10 @@ export default function RecetteEdition({ id }) {
                   <option value="">pièce(s)</option>
                   {Object.entries(LIBELLES_UNITES).map(([code, lib]) => <option key={code} value={code}>{lib}</option>)}
                 </select>
-                <select className="grandit" aria-label="Produit du catalogue" value={l.hors_courses ? '__hors' : l.ingredient_id ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === '__nouveau') setCreation(i);
-                    else if (v === '__hors') majLigne(i, { ingredient_id: null, hors_courses: true });
-                    else majLigne(i, { ingredient_id: v || null, hors_courses: false });
-                  }}>
-                  <option value="">— à relier —</option>
-                  <option value="__nouveau">＋ Nouveau produit…</option>
-                  <option value="__hors">🚫 Pas dans les courses (sel, eau…)</option>
-                  {parRayon.map((c) => (
-                    <optgroup key={c.id} label={c.nom}>
-                      {c.items.map((ing) => <option key={ing.id} value={ing.id}>{ing.nom}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
+                <button type="button" className={`grandit bouton-produit ${l.ingredient_id || l.hors_courses ? '' : 'vide'}`} onClick={() => setChoixLigne(i)}>
+                  <span>{l.hors_courses ? '🚫 Pas dans les courses' : produitsParId.get(l.ingredient_id)?.nom ?? '— à relier —'}</span>
+                  <span aria-hidden="true">›</span>
+                </button>
                 <button type="button" className="discret" aria-label="Retirer" onClick={() => { setLignes(lignes.filter((_, j) => j !== i)); setModifie(true); }}>✕</button>
               </div>
             </li>
@@ -268,6 +253,18 @@ export default function RecetteEdition({ id }) {
         {etat?.erreur && <span className="erreur">{etat.erreur}</span>}
       </div>
       <button type="button" className="lien danger" onClick={supprimer}>Supprimer cette recette</button>
+
+      {choixLigne !== null && (
+        <Feuille titre={`Produit pour « ${lignes[choixLigne]?.texte_original ?? ''} »`} onFermer={() => setChoixLigne(null)}>
+          <ChoixProduit
+            nom={analyserLigne(lignes[choixLigne]?.texte_original).nom}
+            actuel={lignes[choixLigne]?.ingredient_id}
+            onChoisir={(p) => { majLigne(choixLigne, { ingredient_id: p.id, hors_courses: false }); setChoixLigne(null); }}
+            onCreer={() => { setCreation(choixLigne); setChoixLigne(null); }}
+            onHorsCourses={() => { majLigne(choixLigne, { ingredient_id: null, hors_courses: true }); setChoixLigne(null); }}
+          />
+        </Feuille>
+      )}
 
       {creation !== null && (
         <Feuille titre="Nouveau produit" onFermer={() => setCreation(null)}>

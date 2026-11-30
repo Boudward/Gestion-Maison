@@ -341,3 +341,23 @@ textarea { resize: vertical; }
 .barre-macros .proteines { background: var(--entree); }
 .barre-macros .glucides { background: var(--enfants); }
 .barre-macros .lipides { background: var(--dessert); }
+
+/* Choix d'un produit : rayons puis produits, en grille */
+.grille-rayons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.4rem; }
+.grille-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 0.4rem; }
+.choix-rayon, .choix-produit { justify-content: flex-start; text-align: left; font-size: 0.9rem; padding: 0.45rem 0.6rem; min-height: 40px; line-height: 1.2; }
+.choix-rayon { justify-content: space-between; }
+.choix-rayon.actif { background: var(--vert); color: #fff; border-color: var(--vert); }
+.choix-rayon.actif .discret { color: #e3efe8; }
+.choix-produit.actif { border-color: var(--vert); background: var(--vert-clair); font-weight: 600; }
+.choix-produit:hover, .choix-rayon:hover { border-color: var(--vert); }
+.choix-produit-panneau h3 { font-size: 0.9rem; color: var(--doux); }
+.actions-choix { border-top: 1px solid var(--ligne); padding-top: 0.6rem; }
+.bouton-produit { justify-content: space-between; text-align: left; }
+.bouton-produit.vide { border-color: var(--orange); background: #fdf1e7; }
+/* Titres des panneaux : majuscule sur la première lettre seulement */
+.feuille header { text-transform: none; }
+.feuille header h2::first-letter { text-transform: uppercase; }
+/* Page recette : le bouton du produit prend toute la largeur sur téléphone */
+.lignes-ingredients .bouton-produit { flex: 1 1 100%; order: 5; }
+@media (min-width: 760px) { .lignes-ingredients .bouton-produit { flex: 1; order: 0; } }

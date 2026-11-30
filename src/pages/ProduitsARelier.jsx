@@ -6,13 +6,14 @@ import { useFoyer } from '../foyer.jsx';
 import { analyserLigne, normaliser } from '../lib/analyse.js';
 import Feuille from '../components/Feuille.jsx';
 import FormIngredient from '../components/FormIngredient.jsx';
+import ChoixProduit from '../components/ChoixProduit.jsx';
 
 export default function ProduitsARelier() {
-  const { foyer, ingredients, categories, recharger } = useFoyer();
+  const { foyer, recharger } = useFoyer();
   const [lignes, setLignes] = useState(null);
   const [exclues, setExclues] = useState([]);
   const [titres, setTitres] = useState(new Map());
-  const [choix, setChoix] = useState({}); // groupe -> produit choisi
+  const [choix, setChoix] = useState(null); // groupe en cours de rattachement
   const [creation, setCreation] = useState(null); // groupe pour lequel on crée un produit
   const [message, setMessage] = useState(null);
 
@@ -44,9 +45,6 @@ export default function ProduitsARelier() {
   };
   const groupes = useMemo(() => regrouper(lignes ?? []), [lignes]);
   const groupesExclus = useMemo(() => regrouper(exclues), [exclues]);
-
-  const parRayon = useMemo(() => categories.map((c) => ({ ...c, items: ingredients.filter((i) => i.categorie_id === c.id) }))
-    .filter((c) => c.items.length), [categories, ingredients]);
 
   async function relier(groupe, produit) {
     verifier(await supabase.from('recette_ingredients').update({ ingredient_id: produit.id }).in('id', groupe.lignes.map((l) => l.id)));
@@ -83,35 +81,17 @@ export default function ProduitsARelier() {
       {!groupes.length && <p className="info">Tout est relié 👍</p>}
 
       <ul className="groupes-a-relier">
-        {groupes.map((g) => {
-          const produitId = choix[g.cle] ?? '';
-          const produit = ingredients.find((i) => i.id === produitId);
-          return (
-            <li key={g.cle} className="carte pile">
-              <div className="ligne">
-                <strong className="grandit">{g.nom}</strong>
-                <span className="pastille">{g.lignes.length} recette{g.lignes.length > 1 ? 's' : ''}</span>
-              </div>
-              <p className="discret">{recettesDe(g).join(' · ')}</p>
-              <p className="discret">ex. « {g.lignes[0].texte_original} »</p>
-              <div className="ligne">
-                <select className="grandit" value={produitId} onChange={(e) => setChoix({ ...choix, [g.cle]: e.target.value })} aria-label={`Produit pour ${g.nom}`}>
-                  <option value="">— choisir un produit —</option>
-                  {parRayon.map((c) => (
-                    <optgroup key={c.id} label={c.nom}>
-                      {c.items.map((i) => <option key={i.id} value={i.id}>{i.nom}</option>)}
-                    </optgroup>
-                  ))}
-                </select>
-                <button type="button" className="principal" disabled={!produit} onClick={() => relier(g, produit)}>Relier</button>
-              </div>
-              <div className="ligne">
-                <button type="button" onClick={() => setCreation(g)}>＋ Créer le produit « {g.nom} »</button>
-                <button type="button" className="lien" onClick={() => exclure(g, true)}>Pas dans les courses (sel, eau…)</button>
-              </div>
-            </li>
-          );
-        })}
+        {groupes.map((g) => (
+          <li key={g.cle} className="carte pile">
+            <div className="ligne">
+              <strong className="grandit">{g.nom}</strong>
+              <span className="pastille">{g.lignes.length} recette{g.lignes.length > 1 ? 's' : ''}</span>
+            </div>
+            <p className="discret">{recettesDe(g).join(' · ')}</p>
+            <p className="discret">ex. « {g.lignes[0].texte_original} »</p>
+            <button type="button" className="principal" onClick={() => setChoix(g)}>Choisir le produit ›</button>
+          </li>
+        ))}
       </ul>
 
       {groupesExclus.length > 0 && (
@@ -126,6 +106,17 @@ export default function ProduitsARelier() {
             ))}
           </ul>
         </details>
+      )}
+
+      {choix && (
+        <Feuille titre={`Relier « ${choix.nom} »`} onFermer={() => setChoix(null)}>
+          <ChoixProduit
+            nom={choix.nom}
+            onChoisir={async (produit) => { const g = choix; setChoix(null); await relier(g, produit); }}
+            onCreer={() => { setCreation(choix); setChoix(null); }}
+            onHorsCourses={async () => { const g = choix; setChoix(null); await exclure(g, true); }}
+          />
+        </Feuille>
       )}
 
       {creation && (

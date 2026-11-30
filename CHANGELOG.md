@@ -8,6 +8,16 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.9.1] – 2026-11-30
+
+- **Choix d'un produit plus rapide**, sur la page « Produits à relier » et sur la page d'une recette. La liste déroulante est remplacée par un panneau :
+  - suggestions d'après le nom de l'ingrédient (« lait demi-écrémé » → lait) ;
+  - champ de recherche dans tout le catalogue ;
+  - 1. choix du rayon, avec le rayon le plus probable présélectionné ;
+  - 2. produits du rayon en grille de boutons sur plusieurs colonnes, un toucher pour relier ;
+  - « Créer le produit » et « Pas dans les courses » en bas du panneau.
+- Titres des panneaux : seule la première lettre est en majuscule.
+
 ## [1.9.0] – 2026-11-30
 
 - **Catégories de recettes** : végétarien, végan, léger, rapide, soupe, salade, quiche/tarte, tapas/apéro, pâtes/riz, plat mijoté, gratin/four, viande, poisson, dessert, petit-déj/goûter.
