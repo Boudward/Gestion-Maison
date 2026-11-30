@@ -8,6 +8,14 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.11.0] – 2026-11-30
+
+- **Courses : choix des semaines par boutons**. La question « Pour combien de semaines ? » est remplacée par 4 boutons : « Cette semaine », « Semaine prochaine », « Semaine du … », « Semaine du … ». Un bouton touché se colore (✓) et sa semaine est comptée dans les courses. Les semaines peuvent être non consécutives (cette semaine et celle du 14 déc., par exemple).
+- Par défaut, seule la semaine prochaine est activée. Pour mettre à jour une liste existante, ses semaines sont reprises.
+- La liste indique ses semaines (« semaines du 30 nov. et du 14 déc. »). L'impression affiche le menu de chacune.
+- Pendant la préparation, la rangée de semaines du haut de l'écran est masquée pour éviter le doublon.
+- **Base de données : exécuter `20261130300000_v1_11_0_semaines_courses.sql` dans Supabase.**
+
 ## [1.10.1] – 2026-11-30
 
 - Menu : sur chaque brique, une **petite silhouette par personne à table** remplace la mention du rôle (« PLAT ») et le « 2 p. ». Le rôle reste indiqué par la couleur, et la légende garde les noms. Au-delà de 8 personnes : une silhouette suivie du nombre. « 🍳6 » signale un plat cuisiné pour plus de personnes qu'à table.

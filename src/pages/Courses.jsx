@@ -2,22 +2,27 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { ajouterJours, depuisIso, iso, libelleCourt, lundi, semaineParDefaut } from '../lib/dates.js';
+import { ajouterJours, depuisIso, iso, libelleCourt, libelleSemaines, lundi, nomSemaine, semaineParDefaut } from '../lib/dates.js';
 import ChoixSemaine from '../components/ChoixSemaine.jsx';
 import { calculerArticles, grouperParRayon } from '../lib/courses.js';
 import { rapprocher } from '../lib/analyse.js';
 import { pasAchat, texteAchat } from '../lib/quantites.js';
 
-// Période couverte par une liste : « du 30 nov. au 13 déc. »
-export function periodeListe(semaine, nbSemaines = 1) {
-  return `du ${libelleCourt(depuisIso(semaine))} au ${libelleCourt(ajouterJours(depuisIso(semaine), 7 * nbSemaines - 1))}`;
+// Lundis des semaines d'une liste (les anciennes listes n'ont que semaine + nb_semaines)
+export function semainesDe(liste) {
+  if (liste?.semaines?.length) return [...liste.semaines].sort();
+  return Array.from({ length: liste?.nb_semaines ?? 1 }, (_, n) => iso(ajouterJours(depuisIso(liste.semaine), 7 * n)));
 }
 
-// Calcule et enregistre la liste d'une ou plusieurs semaines
+// Calcule et enregistre la liste des semaines choisies (consécutives ou non)
 // (garde les ajouts manuels, ce qui est déjà coché et les quantités modifiées à la main)
-export async function genererListe({ foyer, ingredients, idAutres, semaine, nbSemaines = 1, magasinId, essentielsRetenus }) {
-  const fin = iso(ajouterJours(depuisIso(semaine), 7 * nbSemaines - 1));
-  const repasSemaine = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id).gte('date', semaine).lte('date', fin));
+export async function genererListe({ foyer, ingredients, idAutres, semaines, magasinId, essentielsRetenus }) {
+  const lundis = [...semaines].sort();
+  const semaine = lundis[0];
+  const fin = iso(ajouterJours(depuisIso(lundis.at(-1)), 6));
+  const retenue = (date) => lundis.includes(iso(lundi(depuisIso(date))));
+  const repasSemaine = verifier(await supabase.from('repas').select('*').eq('foyer_id', foyer.id).gte('date', semaine).lte('date', fin))
+    .filter((r) => retenue(r.date));
   const avecRecettes = repasSemaine.filter((r) => r.etat === 'recette');
   const plats = avecRecettes.length
     ? verifier(await supabase.from('repas_recettes').select('*').in('repas_id', avecRecettes.map((r) => r.id)))
@@ -44,7 +49,7 @@ export async function genererListe({ foyer, ingredients, idAutres, semaine, nbSe
   });
 
   const liste = verifier(await supabase.from('listes')
-    .upsert({ foyer_id: foyer.id, semaine, nb_semaines: nbSemaines, magasin_id: magasinId, generee_le: new Date().toISOString() }, { onConflict: 'foyer_id,semaine' })
+    .upsert({ foyer_id: foyer.id, semaine, semaines: lundis, nb_semaines: lundis.length, magasin_id: magasinId, generee_le: new Date().toISOString() }, { onConflict: 'foyer_id,semaine' })
     .select().single());
 
   const anciens = verifier(await supabase.from('liste_articles').select('*').eq('liste_id', liste.id).in('source', ['menu', 'essentiel']));
@@ -81,7 +86,7 @@ export default function Courses({ semaine: semaineParam }) {
     const l = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id).eq('semaine', semaine).maybeSingle());
     const avant = verifier(await supabase.from('listes').select('*').eq('foyer_id', foyer.id)
       .gte('semaine', iso(ajouterJours(depuisIso(semaine), -21))).lte('semaine', iso(ajouterJours(depuisIso(semaine), -7))));
-    setCouverte(avant.find((x) => ajouterJours(depuisIso(x.semaine), 7 * x.nb_semaines) > depuisIso(semaine)) ?? null);
+    setCouverte(avant.find((x) => semainesDe(x).includes(semaine)) ?? null);
     setListe(l);
     setArticles(l ? verifier(await supabase.from('liste_articles').select('*').eq('liste_id', l.id)) : []);
     if (!l) setPreparation(true);
@@ -189,28 +194,30 @@ export default function Courses({ semaine: semaineParam }) {
       <header className="entete">
         <h1>Courses</h1>
       </header>
-      <ChoixSemaine debut={depuisIso(semaine)} page="courses" />
+      {/* Pendant la préparation, les semaines se choisissent avec les boutons de la liste */}
+      {!preparation && <ChoixSemaine debut={depuisIso(semaine)} page="courses" />}
 
       {message && <p className={message.erreur ? 'erreur' : 'info'} onClick={() => setMessage(null)}>{message.erreur ?? message.ok}</p>}
 
       {!liste && couverte && (
         <div className="info pile">
-          <p>Cette semaine est déjà comprise dans la liste {periodeListe(couverte.semaine, couverte.nb_semaines)}</p>
+          <p>Cette semaine est déjà comprise dans la liste {libelleSemaines(semainesDe(couverte))}</p>
           <button type="button" onClick={() => aller(`courses?semaine=${couverte.semaine}`)}>Ouvrir cette liste</button>
         </div>
       )}
-      {liste?.nb_semaines > 1 && <p className="info">Liste pour {liste.nb_semaines} semaines, {periodeListe(liste.semaine, liste.nb_semaines)}</p>}
+      {liste && semainesDe(liste).length > 1 && <p className="info">Liste pour {semainesDe(liste).length} semaines : {libelleSemaines(semainesDe(liste))}</p>}
 
       {preparation ? (
         <Preparation
-          semaine={semaine}
-          nbSemainesActuel={liste?.nb_semaines ?? 1}
+          semainesActuelles={liste ? semainesDe(liste) : null}
           magasinId={magasinId}
           aDejaUneListe={Boolean(liste)}
           onAnnuler={liste ? () => setPreparation(false) : null}
-          onGeneree={async () => {
+          onGeneree={async (premiere) => {
             setPreparation(false);
-            await charger();
+            // La liste est rangée sous sa première semaine
+            if (premiere !== semaine) aller(`courses?semaine=${premiere}`);
+            else await charger();
           }}
         />
       ) : (
@@ -265,9 +272,12 @@ export default function Courses({ semaine: semaineParam }) {
   );
 }
 
-function Preparation({ semaine, nbSemainesActuel, magasinId, aDejaUneListe, onAnnuler, onGeneree }) {
+function Preparation({ semainesActuelles, magasinId, aDejaUneListe, onAnnuler, onGeneree }) {
   const { foyer, ingredients, idAutres } = useFoyer();
-  const [nbSemaines, setNbSemaines] = useState(nbSemainesActuel);
+  // Les 4 semaines à venir ; par défaut, seule la semaine prochaine est comptée
+  const proposees = [0, 1, 2, 3].map((n) => iso(ajouterJours(lundi(), 7 * n)));
+  const [semaines, setSemaines] = useState(() => semainesActuelles ?? [proposees[1]]);
+  const basculerSemaine = (s) => setSemaines((avant) => (avant.includes(s) ? avant.filter((x) => x !== s) : [...avant, s].sort()));
   const essentiels = ingredients.filter((i) => i.essentiel);
   const [retenus, setRetenus] = useState(() => new Set(essentiels.map((i) => i.id)));
   const [enCours, setEnCours] = useState(false);
@@ -283,8 +293,8 @@ function Preparation({ semaine, nbSemainesActuel, magasinId, aDejaUneListe, onAn
   async function generer() {
     setEnCours(true);
     try {
-      await genererListe({ foyer, ingredients, idAutres, semaine, nbSemaines, magasinId, essentielsRetenus: retenus });
-      await onGeneree();
+      await genererListe({ foyer, ingredients, idAutres, semaines, magasinId, essentielsRetenus: retenus });
+      await onGeneree([...semaines].sort()[0]);
     } catch (e) {
       setErreur(e.message);
       setEnCours(false);
@@ -297,15 +307,18 @@ function Preparation({ semaine, nbSemainesActuel, magasinId, aDejaUneListe, onAn
       <p className="discret">Les ingrédients des recettes du menu sont ajoutés automatiquement, au format vendu en magasin.
         {aDejaUneListe && ' Tes ajouts manuels, les articles déjà cochés et les quantités modifiées sont conservés.'}</p>
       <div className="pile">
-        <h3>Pour combien de semaines ?</h3>
-        <div className="ligne">
-          {[1, 2, 3, 4].map((n) => (
-            <button key={n} type="button" className={nbSemaines === n ? 'puce active' : 'puce'} onClick={() => setNbSemaines(n)}>
-              {n} semaine{n > 1 ? 's' : ''}
+        <h3>Semaines à compter dans les courses</h3>
+        <div className="grille-semaines-courses">
+          {proposees.map((s) => (
+            <button key={s} type="button" className={semaines.includes(s) ? 'puce active' : 'puce'} aria-pressed={semaines.includes(s)} onClick={() => basculerSemaine(s)}>
+              {semaines.includes(s) ? '✓ ' : ''}{nomSemaine(s)}
             </button>
           ))}
         </div>
-        <p className="discret">Menus {periodeListe(semaine, nbSemaines)}</p>
+        {semaines.filter((s) => !proposees.includes(s)).length > 0 && (
+          <p className="discret">Comprend aussi : {libelleSemaines(semaines.filter((s) => !proposees.includes(s)))}</p>
+        )}
+        <p className="discret">{semaines.length ? `Menus ${libelleSemaines(semaines)}` : 'Choisis au moins une semaine.'}</p>
       </div>
       {essentiels.length > 0 && (
         <>
@@ -323,7 +336,7 @@ function Preparation({ semaine, nbSemainesActuel, magasinId, aDejaUneListe, onAn
       )}
       {erreur && <p className="erreur">{erreur}</p>}
       <div className="ligne">
-        <button type="button" className="principal" onClick={generer} disabled={enCours}>{enCours ? 'Calcul…' : 'Générer la liste'}</button>
+        <button type="button" className="principal" onClick={generer} disabled={enCours || !semaines.length}>{enCours ? 'Calcul…' : 'Générer la liste'}</button>
         {onAnnuler && <button type="button" className="lien" onClick={onAnnuler}>Annuler</button>}
       </div>
     </section>

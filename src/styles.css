@@ -383,3 +383,7 @@ textarea { resize: vertical; }
 .brique-cuisine { font-size: 0.72rem; color: var(--doux); }
 .creneau .brique-titre { flex: none; width: 100%; }
 @media (min-width: 760px) { .creneau .brique-titre { font-size: 0.9rem; } }
+.grille-semaines-courses { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem; }
+.grille-semaines-courses .puce { min-height: 44px; }
+@media (min-width: 760px) { .grille-semaines-courses { grid-template-columns: repeat(4, 1fr); } }
+.grille-semaines-courses .puce { white-space: normal; min-width: 0; line-height: 1.2; }

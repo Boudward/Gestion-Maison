@@ -53,3 +53,21 @@ export function libelleSemaine(debut) {
   const fin = ajouterJours(debut, 6);
   return `du ${libelleCourt(debut)} au ${libelleCourt(fin)}`;
 }
+
+// Semaines d'une liste de courses : « du 7 au 13 déc. », « du 7 au 20 déc. » (consécutives),
+// ou « semaines du 30 nov. et du 14 déc. »
+export function libelleSemaines(lundis) {
+  const tries = [...lundis].sort();
+  if (!tries.length) return '';
+  const consecutives = tries.every((s, i) => i === 0 || iso(ajouterJours(depuisIso(tries[i - 1]), 7)) === s);
+  if (consecutives) return `du ${libelleCourt(depuisIso(tries[0]))} au ${libelleCourt(ajouterJours(depuisIso(tries.at(-1)), 6))}`;
+  return `semaines du ${tries.map((s) => libelleCourt(depuisIso(s))).join(', du ').replace(/, du ([^,]*)$/, ' et du $1')}`;
+}
+
+// Nom court d'une semaine par rapport à aujourd'hui
+export function nomSemaine(lundiIso) {
+  const ecart = Math.round((depuisIso(lundiIso) - lundi()) / (7 * 864e5));
+  if (ecart === 0) return 'Cette semaine';
+  if (ecart === 1) return 'Semaine prochaine';
+  return `Semaine du ${libelleCourt(depuisIso(lundiIso))}`;
+}

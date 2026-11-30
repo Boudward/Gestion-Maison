@@ -234,3 +234,11 @@ test('macronutriments', async () => {
   assert.deepEqual(m.manquants, ['1 bouquet garni']);
   assert.equal(calculFiable(m), true);
 });
+
+test('libellé des semaines d\'une liste', async () => {
+  const { libelleSemaines } = await import('../src/lib/dates.js');
+  assert.equal(libelleSemaines(['2026-12-07']), 'du 7 déc. au 13 déc.');
+  assert.equal(libelleSemaines(['2026-12-14', '2026-12-07']), 'du 7 déc. au 20 déc.');
+  assert.equal(libelleSemaines(['2026-11-30', '2026-12-14']), 'semaines du 30 nov. et du 14 déc.');
+  assert.equal(libelleSemaines(['2026-11-30', '2026-12-14', '2026-12-28']), 'semaines du 30 nov., du 14 déc. et du 28 déc.');
+});
