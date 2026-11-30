@@ -387,3 +387,5 @@ textarea { resize: vertical; }
 .grille-semaines-courses .puce { min-height: 44px; }
 @media (min-width: 760px) { .grille-semaines-courses { grid-template-columns: repeat(4, 1fr); } }
 .grille-semaines-courses .puce { white-space: normal; min-width: 0; line-height: 1.2; }
+.etoile-ess.verifier { color: var(--entree); }
+.essentiels.a-verifier label { color: var(--doux); }

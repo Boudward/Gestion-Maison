@@ -8,6 +8,13 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.12.0] – 2026-11-30
+
+- **Essentiels « chaque semaine » ou « à vérifier »**. Un essentiel à vérifier (sel, épices, huile…) est proposé à chaque liste mais décoché : on le coche seulement s'il manque. Les essentiels de chaque semaine restent cochés d'office.
+  - Préparation de la liste : deux groupes, « Essentiels de la semaine » (cochés) et « À vérifier » (décochés).
+  - Catalogue : l'étoile passe de ☆ (pas un essentiel) à ★ orange (chaque semaine), puis à ★ bleue (à vérifier). La fiche produit propose les trois choix.
+- **Base de données : exécuter `20261130400000_v1_12_0_essentiels_a_verifier.sql` dans Supabase.** Le sel et le poivre passent en « à vérifier », les autres essentiels restent « chaque semaine ».
+
 ## [1.11.0] – 2026-11-30
 
 - **Courses : choix des semaines par boutons**. La question « Pour combien de semaines ? » est remplacée par 4 boutons : « Cette semaine », « Semaine prochaine », « Semaine du … », « Semaine du … ». Un bouton touché se colore (✓) et sa semaine est comptée dans les courses. Les semaines peuvent être non consécutives (cette semaine et celle du 14 déc., par exemple).

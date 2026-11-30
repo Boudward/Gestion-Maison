@@ -279,7 +279,10 @@ function Preparation({ semainesActuelles, magasinId, aDejaUneListe, onAnnuler, o
   const [semaines, setSemaines] = useState(() => semainesActuelles ?? [proposees[1]]);
   const basculerSemaine = (s) => setSemaines((avant) => (avant.includes(s) ? avant.filter((x) => x !== s) : [...avant, s].sort()));
   const essentiels = ingredients.filter((i) => i.essentiel);
-  const [retenus, setRetenus] = useState(() => new Set(essentiels.map((i) => i.id)));
+  const hebdo = essentiels.filter((i) => !i.essentiel_a_verifier);
+  const aVerifier = essentiels.filter((i) => i.essentiel_a_verifier);
+  // Les essentiels de chaque semaine sont cochés d'office, ceux « à vérifier » non
+  const [retenus, setRetenus] = useState(() => new Set(hebdo.map((i) => i.id)));
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState(null);
 
@@ -320,11 +323,25 @@ function Preparation({ semainesActuelles, magasinId, aDejaUneListe, onAnnuler, o
         )}
         <p className="discret">{semaines.length ? `Menus ${libelleSemaines(semaines)}` : 'Choisis au moins une semaine.'}</p>
       </div>
-      {essentiels.length > 0 && (
+      {hebdo.length > 0 && (
         <>
-          <h3>Essentiels : décoche ce qu'il reste à la maison</h3>
+          <h3>Essentiels de la semaine : décoche ce qu'il reste à la maison</h3>
           <ul className="essentiels">
-            {essentiels.map((i) => (
+            {hebdo.map((i) => (
+              <li key={i.id}>
+                <label className="case">
+                  <input type="checkbox" checked={retenus.has(i.id)} onChange={() => basculer(i.id)} /> {i.nom}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {aVerifier.length > 0 && (
+        <>
+          <h3>À vérifier : coche ce qui manque</h3>
+          <ul className="essentiels a-verifier">
+            {aVerifier.map((i) => (
               <li key={i.id}>
                 <label className="case">
                   <input type="checkbox" checked={retenus.has(i.id)} onChange={() => basculer(i.id)} /> {i.nom}

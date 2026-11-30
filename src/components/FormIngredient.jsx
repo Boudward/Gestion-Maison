@@ -23,6 +23,7 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
     poids_piece: ingredient?.poids_piece ?? '',
     alias: (ingredient?.alias ?? []).join(', '),
     essentiel: ingredient?.essentiel ?? false,
+    essentiel_a_verifier: ingredient?.essentiel_a_verifier ?? false,
     perissable: ingredient?.perissable ?? false,
     saison: ingredient?.saison ?? [],
     kcal_100: ingredient?.kcal_100 ?? '',
@@ -71,6 +72,7 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
       poids_piece: v.poids_piece === '' ? null : Number(v.poids_piece),
       alias: v.alias.split(',').map((a) => a.trim()).filter(Boolean),
       essentiel: v.essentiel,
+      essentiel_a_verifier: v.essentiel && v.essentiel_a_verifier,
       perissable: v.perissable,
       saison: v.saison.length && v.saison.length < 12 ? [...v.saison].sort((a, b) => a - b) : null,
       ...Object.fromEntries(['kcal_100', 'proteines_100', 'glucides_100', 'lipides_100']
@@ -144,7 +146,14 @@ export default function FormIngredient({ ingredient, nomInitial = '', onTermine 
         {v.unite_base === 'piece' && !v.poids_piece && <p className="discret">Renseigne aussi le poids d'une pièce pour que le calcul fonctionne.</p>}
       </fieldset>
       <label>Autres noms (séparés par des virgules)<input value={v.alias} onChange={maj('alias')} placeholder="ex. oignon jaune, oignon rouge" /></label>
-      <label className="case"><input type="checkbox" checked={v.essentiel} onChange={maj('essentiel')} /> Essentiel récurrent (proposé à chaque liste)</label>
+      <label>Essentiel récurrent
+        <select value={!v.essentiel ? 'non' : v.essentiel_a_verifier ? 'verifier' : 'hebdo'}
+          onChange={(e) => setV({ ...v, essentiel: e.target.value !== 'non', essentiel_a_verifier: e.target.value === 'verifier' })}>
+          <option value="non">Non</option>
+          <option value="hebdo">Oui, chaque semaine (coché d'office dans la liste)</option>
+          <option value="verifier">Oui, à vérifier (proposé décoché : sel, épices…)</option>
+        </select>
+      </label>
       <label className="case"><input type="checkbox" checked={v.perissable} onChange={maj('perissable')} /> Frais périssable (ne sera pas suivi en stock)</label>
       {erreur && <p className="erreur">{erreur}</p>}
       <button className="principal">{ingredient ? 'Enregistrer' : 'Ajouter au catalogue'}</button>

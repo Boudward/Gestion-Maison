@@ -17,14 +17,22 @@ export default function Catalogue() {
     .filter((i) => !essentielsSeuls || i.essentiel);
 
   async function basculerEssentiel(i) {
-    verifier(await supabase.from('ingredients').update({ essentiel: !i.essentiel }).eq('id', i.id));
+    // Pas essentiel -> chaque semaine -> à vérifier -> pas essentiel
+    const suivant = !i.essentiel
+      ? { essentiel: true, essentiel_a_verifier: false }
+      : !i.essentiel_a_verifier ? { essentiel: true, essentiel_a_verifier: true } : { essentiel: false, essentiel_a_verifier: false };
+    verifier(await supabase.from('ingredients').update(suivant).eq('id', i.id));
     await recharger();
   }
 
   return (
     <section className="carte pile">
       <h2>Catalogue de produits</h2>
-      <p className="discret">Le rayon et le conditionnement servent à ranger et arrondir la liste. ★ = essentiel récurrent.</p>
+      <p className="discret">
+        Le rayon et le conditionnement servent à ranger et arrondir la liste. Essentiels :
+        <span className="etoile-ess oui"> ★</span> chaque semaine (coché d'office),
+        <span className="etoile-ess verifier"> ★</span> à vérifier (proposé décoché). Touche l'étoile pour changer.
+      </p>
       <div className="ligne">
         <input type="search" className="grandit" placeholder="Chercher…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
         <button type="button" onClick={() => setEdition({})}>＋</button>
@@ -33,7 +41,10 @@ export default function Catalogue() {
       <ul className="catalogue">
         {visibles.map((i) => (
           <li key={i.id}>
-            <button type="button" className={`etoile-ess ${i.essentiel ? 'oui' : ''}`} onClick={() => basculerEssentiel(i)} aria-label={`Essentiel : ${i.nom}`}>{i.essentiel ? '★' : '☆'}</button>
+            <button type="button" className={`etoile-ess ${i.essentiel ? (i.essentiel_a_verifier ? 'verifier' : 'oui') : ''}`} onClick={() => basculerEssentiel(i)}
+              aria-label={`${i.nom} : ${i.essentiel ? (i.essentiel_a_verifier ? 'essentiel à vérifier' : 'essentiel chaque semaine') : 'pas un essentiel'}`}>
+              {i.essentiel ? '★' : '☆'}
+            </button>
             <button type="button" className="grandit ligne-catalogue" onClick={() => setEdition(i)}>
               <span>{i.nom}</span>
               <span className="discret">
