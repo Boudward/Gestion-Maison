@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.8.1] – 2026-11-30
+
+- Le **catalogue de produits** se trouve désormais tout en bas de l'écran Recettes (il était dans Réglages).
+- Alignement à gauche du texte des produits sur deux lignes.
+
 ## [1.8.0] – 2026-11-30
 
 - **Catalogue complété : 214 produits de plus** (environ 300 au total), chacun avec son rayon, son conditionnement habituel, ses autres noms et, pour les fruits et légumes, sa saison :

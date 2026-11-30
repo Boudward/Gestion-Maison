@@ -320,3 +320,4 @@ textarea { resize: vertical; }
 .lien-carte { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; color: inherit; }
 .groupes-a-relier { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.7rem; }
 .liste-simple { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.ligne-catalogue { text-align: left; }

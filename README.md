@@ -28,7 +28,7 @@ Technologies : React + Vite (appli installable sur téléphone) publiée sur Git
    ```bash
    git init
    git add .
-   git commit -m "v1.8.0"
+   git commit -m "v1.8.1"
    git branch -M main
    git remote add origin https://github.com/<toi>/gestion-maison.git
    git push -u origin main
@@ -55,7 +55,7 @@ Sans ce réglage, le lien de l'e-mail de confirmation pointe vers `localhost` et
 ### Premiers réglages conseillés
 
 - **Ordre des rayons** : lors de ton prochain passage chez Grand Frais, range les rayons dans ton ordre de parcours (Réglages). L'ordre installé au départ n'est qu'une proposition.
-- **Essentiels** : coche ★ dans le catalogue les produits à racheter régulièrement. Quelques-uns sont déjà cochés : pain, lait, beurre, œufs, pâtes, riz, huile d'olive, sel, poivre, café, papier toilette.
+- **Essentiels** : coche ★ dans le catalogue de produits (en bas de l'écran Recettes) les produits à racheter régulièrement. Quelques-uns sont déjà cochés : pain, lait, beurre, œufs, pâtes, riz, huile d'olive, sel, poivre, café, papier toilette.
 - **Conditionnements** : ajuste le format de vente des produits que tu achètes dans une autre taille.
 
 ## Développement en local

@@ -4,6 +4,7 @@ import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
 import { creerRecette, importerDepuisUrl } from '../recettes.js';
 import Etoiles from '../components/Etoiles.jsx';
+import Catalogue from '../components/Catalogue.jsx';
 import { aUneSaison, horsSaison, produitsSaisonniersDe } from '../lib/saisons.js';
 
 const FILTRES = [
@@ -123,6 +124,8 @@ export default function Recettes() {
         ))}
       </ul>
       {!visibles.length && <p className="discret centre">Aucune recette ici pour l'instant.</p>}
+
+      <Catalogue />
     </>
   );
 }

@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
-import Feuille from '../components/Feuille.jsx';
-import FormIngredient from '../components/FormIngredient.jsx';
-import { aUneSaison, estDeSaison, libelleSaison } from '../lib/saisons.js';
 
 /* global __APP_VERSION__ */
 
@@ -60,7 +57,6 @@ export default function Reglages() {
       </form>
 
       <OrdreRayons />
-      <Catalogue />
 
       <section className="carte pile">
         <h2>Compte</h2>
@@ -173,53 +169,6 @@ function OrdreRayons() {
         <input className="grandit" placeholder="Nouveau magasin" value={nouveauMagasin} onChange={(e) => setNouveauMagasin(e.target.value)} />
         <button>Ajouter</button>
       </form>
-    </section>
-  );
-}
-
-function Catalogue() {
-  const { ingredients, categories, recharger } = useFoyer();
-  const [recherche, setRecherche] = useState('');
-  const [edition, setEdition] = useState(null); // ingrédient, ou {} pour un nouveau
-  const [essentielsSeuls, setEssentielsSeuls] = useState(false);
-
-  const visibles = ingredients
-    .filter((i) => i.nom.toLowerCase().includes(recherche.toLowerCase()))
-    .filter((i) => !essentielsSeuls || i.essentiel);
-
-  async function basculerEssentiel(i) {
-    verifier(await supabase.from('ingredients').update({ essentiel: !i.essentiel }).eq('id', i.id));
-    await recharger();
-  }
-
-  return (
-    <section className="carte pile">
-      <h2>Catalogue de produits</h2>
-      <p className="discret">Le rayon et le conditionnement servent à ranger et arrondir la liste. ★ = essentiel récurrent.</p>
-      <div className="ligne">
-        <input type="search" className="grandit" placeholder="Chercher…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-        <button type="button" onClick={() => setEdition({})}>＋</button>
-      </div>
-      <label className="case"><input type="checkbox" checked={essentielsSeuls} onChange={(e) => setEssentielsSeuls(e.target.checked)} /> Essentiels seulement</label>
-      <ul className="catalogue">
-        {visibles.map((i) => (
-          <li key={i.id}>
-            <button type="button" className={`etoile-ess ${i.essentiel ? 'oui' : ''}`} onClick={() => basculerEssentiel(i)} aria-label={`Essentiel : ${i.nom}`}>{i.essentiel ? '★' : '☆'}</button>
-            <button type="button" className="grandit ligne-catalogue" onClick={() => setEdition(i)}>
-              <span>{i.nom}</span>
-              <span className="discret">
-                {categories.find((c) => c.id === i.categorie_id)?.nom ?? '—'} · {i.format_libelle ?? 'vrac'}
-                {aUneSaison(i) && <> · {estDeSaison(i, new Date().getMonth() + 1) ? '🌿' : '⏸'} {libelleSaison(i.saison)}</>}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {edition && (
-        <Feuille titre={edition.id ? edition.nom : 'Nouveau produit'} onFermer={() => setEdition(null)}>
-          <FormIngredient ingredient={edition.id ? edition : null} nomInitial={recherche} onTermine={() => setEdition(null)} />
-        </Feuille>
-      )}
     </section>
   );
 }
