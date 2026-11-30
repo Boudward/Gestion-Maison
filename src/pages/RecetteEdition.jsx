@@ -145,7 +145,7 @@ export default function RecetteEdition({ id }) {
           ? <img className="photo" src={recette.image_url} alt="" />
           : <div className="photo photo-vide">Pas de photo</div>}
         <button type="button" className="changer-photo" onClick={() => setImage({ lien: '' })}
-          aria-label="Remplacer la photo" title="Remplacer la photo">🔄</button>
+          aria-label="Remplacer la photo" title="Remplacer la photo">⟳</button>
       </div>
       {image && (
         <form className="carte pile" onSubmit={async (e) => {

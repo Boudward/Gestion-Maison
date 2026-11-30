@@ -437,3 +437,8 @@ textarea { resize: vertical; }
 .photo-vide { height: 120px; display: flex; align-items: center; justify-content: center; background: var(--vert-clair); color: var(--doux); }
 .changer-photo { position: absolute; top: 0.5rem; right: 0.5rem; width: 44px; height: 44px; border-radius: 50%; padding: 0;
   background: rgb(255 255 255 / 0.92); border: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); font-size: 1.3rem; }
+/* Bouton de remplacement de la photo : discret, sans fond ni cercle */
+.changer-photo { background: none; box-shadow: none; border-radius: 0; width: 36px; height: 36px; font-size: 1.5rem; line-height: 1;
+  color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.7); opacity: 0.85; }
+.changer-photo:hover { opacity: 1; }
+.cadre-photo:has(.photo-vide) .changer-photo { color: var(--doux); text-shadow: none; }
