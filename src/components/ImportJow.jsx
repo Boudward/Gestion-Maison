@@ -8,6 +8,7 @@ export default function ImportJow({ onImportee }) {
   const { foyer, ingredients } = useFoyer();
   const [lien, setLien] = useState('');
   const [etat, setEtat] = useState({});
+  const [deroule, setDeroule] = useState(false); // section repliée : seul le titre est visible
 
   async function importer(texte) {
     setEtat({ enCours: true });
@@ -33,7 +34,11 @@ export default function ImportJow({ onImportee }) {
 
   return (
     <div className="import-jow pile">
-      <h3>Une recette Jow</h3>
+      <button type="button" className="titre-repliable" aria-expanded={deroule} onClick={() => setDeroule(!deroule)}>
+        <span>{deroule ? '▾' : '▸'} Une recette Jow…</span>
+      </button>
+      {deroule && (
+      <>
       <ol className="etapes-jow">
         <li><a className="bouton" href="https://jow.fr" target="_blank" rel="noreferrer">🔎 Ouvrir Jow</a></li>
         <li>Sur la recette choisie : <strong>Partager › Copier le lien</strong></li>
@@ -48,6 +53,8 @@ export default function ImportJow({ onImportee }) {
         <button disabled={etat.enCours || !lien.trim()}>Ajouter</button>
       </form>
       {etat.erreur && <p className="erreur">{etat.erreur}</p>}
+      </>
+      )}
     </div>
   );
 }

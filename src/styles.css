@@ -389,3 +389,5 @@ textarea { resize: vertical; }
 .grille-semaines-courses .puce { white-space: normal; min-width: 0; line-height: 1.2; }
 .etoile-ess.verifier { color: var(--entree); }
 .essentiels.a-verifier label { color: var(--doux); }
+.titre-repliable { border: none; background: none; padding: 0; min-height: 32px; justify-content: flex-start; font-weight: 700; font-size: 1rem; width: 100%; }
+.bouton-ok { width: 100%; min-height: 52px; font-size: 1.1rem; }

@@ -8,6 +8,14 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.12.1] – 2026-11-30
+
+- Fenêtre d'un repas :
+  - la section « Une recette Jow… » est repliée : seul son titre est visible, un toucher la déroule ;
+  - « Pas à la maison » et « Absents » sont regroupés en un seul bouton « 🚪 Absent / livraison » ;
+  - le bouton « Vider » est supprimé, remplacé par un large bouton **OK** qui ferme la fenêtre.
+- Un repas « Absent / livraison » se change en recettes avec « 🍽️ Recettes ».
+
 ## [1.12.0] – 2026-11-30
 
 - **Essentiels « chaque semaine » ou « à vérifier »**. Un essentiel à vérifier (sel, épices, huile…) est proposé à chaque liste mais décoché : on le coche seulement s'il manque. Les essentiels de chaque semaine restent cochés d'office.

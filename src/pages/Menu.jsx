@@ -16,7 +16,7 @@ const ETATS = {
   vide: { libelle: 'À planifier', icone: '＋' },
   recette: { libelle: 'Recettes', icone: '🍽️' },
   restes: { libelle: 'Restes', icone: '♻️' },
-  saute: { libelle: 'Pas à la maison', icone: '🚪' },
+  saute: { libelle: 'Absent / livraison', icone: '🚪' },
   absent: { libelle: 'Absents', icone: '—' },
 };
 // Rôle d'une recette dans un repas, dans l'ordre du repas
@@ -543,10 +543,9 @@ function EditionCreneau({
           <div className="ligne choix-rapides">
             {slot.etat !== 'recette' && <button type="button" onClick={() => setVue('ajouter')}>🍽️ Recettes</button>}
             <button type="button" onClick={() => setVue('restes')} disabled={!sourcesRestes.length}>♻️ Restes</button>
-            <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Pas à la maison</button>
-            <button type="button" onClick={() => etat({ etat: 'absent' })}>— Absents</button>
-            <button type="button" onClick={() => etat({ etat: 'vide' })}>Vider</button>
+            <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Absent / livraison</button>
           </div>
+          <button type="button" className="principal bouton-ok" onClick={onFermer}>OK</button>
         </div>
       )}
 
@@ -555,8 +554,7 @@ function EditionCreneau({
           {slot.etat === 'vide' && (
             <div className="ligne choix-rapides">
               <button type="button" onClick={() => setVue('restes')} disabled={!sourcesRestes.length}>♻️ Restes</button>
-              <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Pas à la maison</button>
-              <button type="button" onClick={() => etat({ etat: 'absent' })}>— Absents</button>
+              <button type="button" onClick={() => etat({ etat: 'saute' })}>🚪 Absent / livraison</button>
             </div>
           )}
           <div className="pile">

@@ -54,7 +54,7 @@ export default function Impression({ semaine: semaineParam }) {
       const source = donnees.plats.find((p) => p.id === r.restes_de);
       return `Restes${source ? ` (${donnees.titres.get(source.recette_id) ?? ''})` : ''}`;
     }
-    return { saute: 'Pas à la maison', absent: '—', vide: '' }[r.etat];
+    return { saute: 'Absent / livraison', absent: '—', vide: '' }[r.etat];
   };
 
   return (
