@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
-import { LIBELLES_UNITES, analyserLigne } from '../lib/analyse.js';
+import { LIBELLES_UNITES, analyserLigne, extraireUrl } from '../lib/analyse.js';
 import { classerRecette, lignesIngredients } from '../recettes.js';
 import { CATEGORIES } from '../lib/categories.js';
 import { calculFiable, macrosRecette } from '../lib/nutrition.js';
@@ -20,6 +20,7 @@ export default function RecetteEdition({ id }) {
   const [etapesTexte, setEtapesTexte] = useState('');
   const [creation, setCreation] = useState(null); // index de la ligne qui attend un nouvel ingrédient
   const [choixLigne, setChoixLigne] = useState(null); // index de la ligne dont on choisit le produit
+  const [image, setImage] = useState(null); // remplacement de la photo : { lien, erreur }
   const [etat, setEtat] = useState(null);
   const [modifie, setModifie] = useState(false);
 
@@ -139,7 +140,36 @@ export default function RecetteEdition({ id }) {
         </button>
       </header>
 
-      {recette.image_url && <img className="photo" src={recette.image_url} alt="" />}
+      <div className="cadre-photo">
+        {recette.image_url
+          ? <img className="photo" src={recette.image_url} alt="" />
+          : <div className="photo photo-vide">Pas de photo</div>}
+        <button type="button" className="changer-photo" onClick={() => setImage({ lien: '' })}
+          aria-label="Remplacer la photo" title="Remplacer la photo">🔄</button>
+      </div>
+      {image && (
+        <form className="carte pile" onSubmit={async (e) => {
+          e.preventDefault();
+          const lien = extraireUrl(image.lien);
+          if (!lien) { setImage({ ...image, erreur: "Colle l'adresse d'une image (elle commence par https://)." }); return; }
+          // On vérifie que l'image s'affiche avant de l'enregistrer
+          const ok = await new Promise((fin) => { const img = new Image(); img.onload = () => fin(true); img.onerror = () => fin(false); img.src = lien; });
+          if (!ok) { setImage({ ...image, erreur: "Cette adresse ne mène pas à une image. Sur la page de l'image : appui long (ou clic droit) › Copier l'adresse de l'image." }); return; }
+          await basculer('image_url', lien);
+          setImage(null);
+        }}>
+          <label>Nouvelle photo
+            <input autoFocus placeholder="Colle le lien de l'image" value={image.lien} onChange={(e) => setImage({ lien: e.target.value })} />
+          </label>
+          <p className="discret">Sur un site ou dans une recherche d'images : appui long sur l'image (ou clic droit) › « Copier l'adresse de l'image ».</p>
+          {image.erreur && <p className="erreur">{image.erreur}</p>}
+          <div className="ligne">
+            <button className="principal">Remplacer</button>
+            <button type="button" className="lien" onClick={() => setImage(null)}>Annuler</button>
+            {recette.image_url && <button type="button" className="lien danger" onClick={async () => { await basculer('image_url', null); setImage(null); }}>Retirer la photo</button>}
+          </div>
+        </form>
+      )}
       <div className="ligne">
         <Etoiles note={recette.note} onChange={(n) => basculer('note', n)} taille="1.6rem" />
         {recette.nb_realisations > 0 && <span className="discret">Faite {recette.nb_realisations}× · dernière fois le {new Date(recette.derniere_realisation).toLocaleDateString('fr-FR')}</span>}

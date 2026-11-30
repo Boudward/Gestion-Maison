@@ -8,6 +8,10 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## [1.12.4] – 2026-11-30
+
+- Page d'une recette : bouton 🔄 en haut à droite de la photo pour la remplacer. On colle le lien d'une nouvelle image : l'appli vérifie que le lien mène bien à une image avant de l'enregistrer. On peut aussi retirer la photo, ou en ajouter une à une recette qui n'en a pas.
+
 ## [1.12.3] – 2026-11-30
 
 - Recettes : le filtre par catégorie s'affiche sur plusieurs lignes, sans barre de défilement latérale.
