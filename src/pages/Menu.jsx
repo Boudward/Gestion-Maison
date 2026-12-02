@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import ChoixStyle from '../components/ChoixStyle.jsx';
 import PhotoRecette from '../components/PhotoRecette.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
@@ -311,7 +310,6 @@ export default function Menu({ semaine }) {
     <>
       <header className="entete">
         <h1>Menu</h1>
-        <ChoixStyle />
       </header>
       <ChoixSemaine debut={debut} page="menu" />
       <div className="legende">

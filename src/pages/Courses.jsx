@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import ChoixStyle from '../components/ChoixStyle.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 import { aller } from '../routeur.js';
@@ -194,7 +193,6 @@ export default function Courses({ semaine: semaineParam }) {
     <>
       <header className="entete">
         <h1>Courses</h1>
-        <ChoixStyle />
       </header>
       {/* Pendant la préparation, les semaines se choisissent avec les boutons de la liste */}
       {!preparation && <ChoixSemaine debut={depuisIso(semaine)} page="courses" />}

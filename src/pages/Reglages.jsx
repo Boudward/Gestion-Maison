@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import ChoixStyle from '../components/ChoixStyle.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
 
@@ -34,7 +33,7 @@ export default function Reglages() {
 
   return (
     <>
-      <header className="entete"><h1>Réglages</h1><ChoixStyle /></header>
+      <header className="entete"><h1>Réglages</h1></header>
 
       <a href="#/a-relier" className="carte lien-carte">
         <span className="grandit">
