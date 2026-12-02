@@ -8,6 +8,11 @@ Règles de numérotation (X.Y.Z) :
 
 Chaque version reçoit ici une synthèse de ce qui a été fait. Le numéro de version est aussi dans `package.json` et s'affiche dans Réglages.
 
+## 1.14.0 — 2026-12-02
+- Style graphique au choix : bouton 🎨 à côté du titre (Menu, Recettes, Courses, Réglages). Six styles : Nature (par défaut), Océan, Terracotta, Lavande, Carnet (police à empattements, coins droits) et Nuit (thème sombre).
+- Le choix est gardé sur chaque appareil, chacun peut avoir le sien. Il s'applique dès l'ouverture, ainsi qu'à la barre du téléphone.
+- Couleurs de l'appli regroupées en variables, pour que tous les écrans suivent le style. La liste A4 imprimée reste en noir et blanc.
+
 ## 1.13.1 — 2026-11-30
 - Recadrage de la photo : barre compacte sur une seule ligne (zoom, Entière, ↺ recentrer, OK, ✕). L'aide « Glisse la photo pour la cadrer » s'affiche sur la photo.
 

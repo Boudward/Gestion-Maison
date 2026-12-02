@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ChoixStyle from '../components/ChoixStyle.jsx';
 import PhotoRecette from '../components/PhotoRecette.jsx';
 import { supabase, verifier } from '../supabase.js';
 import { useFoyer } from '../foyer.jsx';
@@ -101,7 +102,7 @@ export default function Recettes() {
 
   return (
     <>
-      <header className="entete"><h1>Recettes</h1></header>
+      <header className="entete"><h1>Recettes</h1><ChoixStyle /></header>
 
       <form onSubmit={importer} className="carte pile">
         <label>Importer depuis Jow, Marmiton…
